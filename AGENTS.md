@@ -65,3 +65,13 @@ STOP / STOPALL / UNSUBSCRIBE / OPTOUT / OPT OUT replies to marketing
 templates are honoured by the Console Meta webhook (migration 0141,
 wa_optouts ledger) - no code path in this repo sends marketing, and
 nothing here changes. Service traffic (invoices, chat, OTP) is untouched.
+
+## 2026-12-08 - Open Graph derives from the page (Console STOREFRONT-STANDARDS A27)
+
+BaseLayout takes `ogImage`/`ogType` props (default: the brand card
+`/og-image.jpg`, whose 1200x630 metadata now renders only for the card).
+Wired: home = the cover photo; `/products/[slug]` = the product photo with
+`og:type=product`; `/menu/[category]` = first product image. Twitter
+title/description mirrors added. If you add a page with a real image, pass
+it in - never hand-write a preview into the layout. Platforms cache
+previews: re-scrape before debugging code.
