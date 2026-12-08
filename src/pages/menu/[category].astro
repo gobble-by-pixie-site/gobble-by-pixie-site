@@ -16,7 +16,7 @@ if (!category) {
 }
 const products = allProducts.filter((p) => p.category === category);
 ---
-<BaseLayout title={`${category} — Gobble by Pixie`}>
+<BaseLayout title={`${category} — Gobble by Pixie`} ogImage={products[0]?.image_url}>
   <section class="menu-hero">
     <div class="container">
       <p class="eyebrow">Artisanal Catalog</p>

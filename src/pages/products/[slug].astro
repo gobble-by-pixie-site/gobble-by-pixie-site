@@ -19,7 +19,7 @@ if (!product) {
 const SITE = 'https://gobblebypixie.com';
 ---
 
-<BaseLayout title={`${product.name} — Gobble by Pixie`}>
+<BaseLayout title={`${product.name} — Gobble by Pixie`} description={product.description} ogImage={product.image_url} ogType="product">
   <Fragment slot="head">
     <script type="application/ld+json" set:html={JSON.stringify({
       "@context": "https://schema.org",

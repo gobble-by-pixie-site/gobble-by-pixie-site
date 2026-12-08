@@ -22,7 +22,7 @@ const zones = ['Delhi', 'Gurgaon', 'Noida', 'Ghaziabad', 'Faridabad'];
 let igPosts: { image: string; permalink: string; caption: string }[] = [];
 { const { consoleUrl, consoleKey } = await import('../lib/env'); const base = consoleUrl(); const key = consoleKey(); if (base && key) { try { const r = await fetch(`${base.replace(/\/$/, '')}/api/public/instagram?limit=6`, { headers: { 'X-Storefront-Api-Key': key } }); if (r.ok) { const j = await r.json(); igPosts = (j.posts ?? []).slice(0, 6); } } catch {} } }
 ---
-<BaseLayout>
+<BaseLayout ogImage="/cover-photo.jpg">
 {homeSections.length > 0 ? (
   <HomeSections sections={homeSections} products={products} />
 ) : (

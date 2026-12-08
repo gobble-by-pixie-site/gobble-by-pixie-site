@@ -50,12 +50,21 @@ const menuCategories = getCategories(navProducts);
 
 const SITE_URL = 'https://gobblebypixie.com';
 
-const { title = 'Gobble by Pixie — Artisanal Cream Cheese & Cheese Platters', description = `${content.tagline}. Gluten-free, keto-friendly artisanal cream cheese and handcrafted grazing boards, delivered across Delhi NCR.` } = Astro.props;
+const { title = 'Gobble by Pixie — Artisanal Cream Cheese & Cheese Platters', description = `${content.tagline}. Gluten-free, keto-friendly artisanal cream cheese and handcrafted grazing boards, delivered across Delhi NCR.`, ogImage: ogImageProp, ogType = 'website' } = Astro.props;
 
 const path = Astro.url.pathname.replace(/\/$/, '') || '/';
 const isActive = (href: string) => (href === '/' ? path === '/' : path.startsWith(href));
 const canonicalUrl = SITE_URL + path;
-const ogImage = SITE_URL + '/og-image.jpg';
+// Social preview image: the page's own image when it has one, the brand card
+// otherwise (STOREFRONT-STANDARDS A27 - derive it, never bake it). Absolute
+// URL either way; product photos are absolute already, local ones are not.
+const ogImage = ogImageProp
+  ? /^https?:\/\//.test(ogImageProp)
+    ? ogImageProp
+    : SITE_URL + (ogImageProp.startsWith('/') ? ogImageProp : '/' + ogImageProp)
+  : SITE_URL + '/og-image.jpg';
+// The 1200x630 facts are true of the card ONLY - never stamp them on a photo.
+const ogImageIsCard = !ogImageProp;
 ---
 <!doctype html>
 <html lang="en">
@@ -74,14 +83,14 @@ const ogImage = SITE_URL + '/og-image.jpg';
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
 
   <!-- Open Graph / social share preview -->
-  <meta property="og:type" content="website" />
+  <meta property="og:type" content={ogType} />
   <meta property="og:site_name" content="Gobble by Pixie" />
   <meta property="og:title" content={title} />
   <meta property="og:description" content={description} />
   <meta property="og:url" content={canonicalUrl} />
   <meta property="og:image" content={ogImage} />
-  <meta property="og:image:width" content="1200" />
-  <meta property="og:image:height" content="630" />
+  {ogImageIsCard && <meta property="og:image:width" content="1200" />}
+  {ogImageIsCard && <meta property="og:image:height" content="630" />}
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content={title} />
   <meta name="twitter:description" content={description} />
