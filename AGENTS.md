@@ -75,3 +75,39 @@ Wired: home = the cover photo; `/products/[slug]` = the product photo with
 title/description mirrors added. If you add a page with a real image, pass
 it in - never hand-write a preview into the layout. Platforms cache
 previews: re-scrape before debugging code.
+
+## 2026-12-10 - Cart drawer audited against Console STOREFRONT-STANDARDS A33
+
+Measured in real Chrome (390x844, 390x667, 320x568) with the COD form open,
+offers expanded and a promo + partial credit applied (COD is OFF for this
+tenant, so the form was forced open in the dev server only and reverted
+before commit):
+
+- The item list was squeezed to **32px at every height** and Checkout
+  scrolled out of view once the form was in play; the offers block was a
+  nested scroller. A later scroll position was the only way back.
+- The applied-credit chip showed only the amount spent.
+
+Fixed in `BaseLayout.astro` (+ `src/pages/api/account/credits.ts`):
+
+- `.cart-footer` is the ONE bounded scroll region (`max-height: min(70dvh,
+  calc(100dvh - 12rem))`); `#cartActions` (Checkout + the COD toggle) is the
+  footer's LAST child pinned with `position: sticky; bottom: 0` on an opaque
+  background; `.cart-items` keeps `min-height: 7rem`; `.cod-offers` no longer
+  scrolls on its own. The drawer is `100dvh` (vh fallback) so pinned actions
+  are not under a phone's address bar.
+- The chip renders `₹X off · ₹Y left · exp <date>`: the remainder from the
+  validate balance minus the amount, the expiry from the new
+  `/api/account/credits` proxy (Console `me/credits`). A validate probe
+  MERGES into known meta (replacing it silently wiped the expiry) and the
+  chip repaints when the listing lands after first paint.
+- The unapplied hint offers ONE credit - soonest-expiring first, then the
+  largest, unknown expiry last - and lists the rest as
+  `Also available: CODE (₹X)`.
+
+Measured as NOT applicable here: the `.hidden`-vs-display-utility trap (plain
+CSS, no utilities; runtime hiding is inline `style.display`) and hide-on-apply
+rows (nothing hides - an entered code stays in its box, so no lone Apply can
+appear). Guard: `tests/smoke/store-credit-drawer.test.mjs` (registered in
+`npm test`) pins the trap guard, the layout rules, the chip and the hint.
+

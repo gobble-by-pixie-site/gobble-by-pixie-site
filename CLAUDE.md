@@ -586,32 +586,72 @@ the owner's once a customer account exists.
 ## 2026-12-10 - cart drawer / store-credit parity with nanoliss (viewport-verified)
 
 Ported nanoliss.com's 2026-12-10 drawer/store-credit fixes **where this repo has
-the feature**. Gobble's drawer has NO unapplied-credit hint fed by
-`/api/account/credits` - that route does not exist here (grep: zero hits for
-`account/credits` in `src/`), so the hint (and its "points were converted"
-wording / "how much?" reveal) is deliberately NOT invented. The codes/credit
-section here is the COD form (`#codForm`): coupon + credit code/amount +
-live offers.
+the feature**. The codes/credit section here is the COD form (`#codForm`):
+coupon + credit code/amount + live offers.
 
-- **Expanded drawer never strands checkout.** The footer already owned its
-  scroll (the 2026-10-29 fix). Now `.cart-footer` also gets
-  `overscroll-behavior: contain` (no scroll chaining into the page behind the
-  drawer) and `.cod-offers` - the one block whose height Console decides -
-  is capped at `max-height: min(38vh, 300px)` with its own scroll. No
-  breakpoint split: this drawer is always the phone layout
-  (`width: min(400px, 92vw)`).
+- **Expanded drawer never strands checkout - SUPERSEDED the same day by the
+  A33 audit below.** This entry originally capped `.cod-offers` at
+  `max-height: min(38vh, 300px)` with its own scroll and reported "both
+  Checkout and Place COD Order are reachable at every size". Reachability was
+  true; the layout was not: re-measured under A33, the item list sat at 32px
+  and Checkout left the viewport once the form was in play. The nested
+  scroller is GONE (see the A33 section).
 - **Browser-verified in Edge** at 390x844, 320x568 and 390x667, expanded AND
-  collapsed: the footer scrolls its 1300+px content in a 269-559px box and
-  both Checkout and "Place COD Order" are reachable at every size; the offers
-  block caps at 300 / 216 / 254px respectively and scrolls internally. (COD
-  is OFF for this tenant, so the expanded state was measured with the COD
-  block temporarily forced open in the dev server only - reverted, never
-  committed.)
+  collapsed (the original run). COD is OFF for this tenant, so the expanded
+  state was measured with the COD block temporarily forced open in the dev
+  server only - reverted, never committed.
 - **CREDIT- codes probe only when complete.** `checkCredit()` now returns
   before `/api/coupons/validate` for codes under 6 chars, and for `CREDIT-`
   codes under 13 chars (the full length) - a half-typed code no longer flashes
   an error. A CREDIT- code that does not resolve says "Credit code not found -
   check the full code" instead of echoing Console's promo/coupon error; other
   codes keep the server wording.
-- Guard: `tests/smoke/store-credit-drawer.test.mjs` (registered in `npm test`)
-  pins the scroll cap, the pre-probe guard ORDER and the CREDIT- wording.
+- Guard: `tests/smoke/store-credit-drawer.test.mjs` (registered in `npm test`).
+
+## 2026-12-10 (later) - A33 audit of the drawer (supersedes the offers cap above)
+
+Console `docs/STOREFRONT-STANDARDS.md` §A33 was written from the Nanoliss
+drawer audit. This repo was audited against the whole entry - MEASURED first
+in real Chrome, not assumed - and fixed only where broken.
+
+**Measured before (390x844 / 390x667 / 320x568, COD form open, offers
+expanded, promo + partial credit applied):** item list **32px** at every
+height; footer unbounded (took everything below the items); after scrolling
+the footer, Checkout sat at -338/-468/-570px (off-screen); the offers block
+was a nested scroller (300/253/216px of its 351px). The applied chip read
+`Store credit (CREDIT-AB12CD) −₹300` - no remainder, no expiry.
+
+**Fixed:**
+- `.cart-footer` = the ONE bounded scroll region (`max-height: min(70dvh,
+  calc(100dvh - 12rem))`, `overflow-y: auto`, `overscroll-behavior: contain`).
+- `#cartActions` (WhatsApp Checkout + the COD toggle) moved to the footer's
+  END and pinned with `position: sticky; bottom: 0` + opaque background - a
+  sticky block anywhere but last cannot stay visible at every scroll
+  position. The COD toggle's label now flips to "Hide delivery details".
+- `.cart-items { min-height: 7rem; }` - a floor, not a squeeze target.
+- `.cod-offers` has NO cap/scroll of its own any more (the nested scroller
+  trapped touch at its edges).
+- Drawer `100dvh` (with the `100vh` fallback) so pinned actions are not under
+  a phone browser's address bar.
+- NEW `/api/account/credits` proxy (`getCredits` in `auth-customer.ts` →
+  Console `GET /api/public/customers/me/credits`, empty list for guests or
+  errors). The chip renders `₹X off · ₹Y left · exp <date>`; a validate
+  probe MERGES into the known meta instead of replacing it (the replace was
+  measured silently wiping the expiry); the chip repaints when the listing
+  lands after first paint (proven with a 2.5s-delayed listing: chip
+  `₹300 off · ₹200 left` → `₹300 off · ₹200 left · exp 10 Mar 2027`).
+- The unapplied hint offers ONE code - soonest-expiring first, then the
+  largest, unknown expiry last - with the rest as
+  `Also available: CODE (₹X)`; Apply fills the credit box and focuses the
+  amount.
+
+**Measured as not applicable here:** no `.hidden` utility exists in this
+plain-CSS repo and all runtime hiding is inline `style.display`, so A33's
+"hidden loses to a later display utility" trap cannot occur (pinned so it
+stays that way); nothing hides on apply, so there is never a lone Apply.
+
+**Verified after** at the same three viewports: item list 112px; footer
+scrolls (480/303/204px visible of 1555+px); actions sticky and Checkout
+inside the viewport at top, MID and bottom scroll positions; offers not a
+scroller; chip + hint as above. 47/47 smoke tests, `astro build` clean.
+

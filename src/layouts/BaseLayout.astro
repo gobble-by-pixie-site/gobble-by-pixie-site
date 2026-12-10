@@ -231,7 +231,6 @@ const ogImageIsCard = !ogImageProp;
           <div class="cart-summary-row cart-summary-total"><span>Total (incl. GST)</span><span id="cartTotalAmount">₹0</span></div>
         </div>
         <p class="cart-unpriced-note" id="cartUnpricedNote" style="display:none;">Some items are priced on request — final total confirmed on WhatsApp.</p>
-        <a href="#" id="cartCheckoutBtn" target="_blank" rel="noopener" class="btn btn-primary cart-checkout-btn">Checkout via WhatsApp 💬</a>
         {/* COD (2026-10-07): creates a real Console order via /api/checkout/cod
             (needs clients.cod_enabled — 501 otherwise). WhatsApp stays for
             custom platters, unpriced items, and anyone who prefers chat.
@@ -242,7 +241,6 @@ const ogImageIsCard = !ogImageProp;
             button. Every element below is null-guarded in the script. */}
         {storeConfig?.codEnabled === true && (
           <>
-            <button type="button" id="cartCodBtn" class="btn btn-secondary cart-checkout-btn" style="margin-top:0.6rem;">Pay on Delivery 💵</button>
             <div id="codForm" style="display:none;margin-top:0.9rem;">
               <p class="cod-form-title">Delivery details</p>
               <input id="codName" class="cod-input" type="text" placeholder="Full name" autocomplete="name" />
@@ -266,6 +264,14 @@ const ogImageIsCard = !ogImageProp;
                 <input id="codCreditAmount" class="cod-input" type="number" min="1" step="1" placeholder="₹ amount" aria-label="How much store credit to use" style="width:6.5rem;flex-shrink:0;" />
               </div>
               <p class="cod-form-hint">Store credit applies alongside a coupon, never instead of it. Leave the amount blank for the full balance.</p>
+              {/* Unapplied-credit hint (A33): filled from /api/account/credits,
+                  one code offered at a time, the rest listed so they are never
+                  invisible. Display only - it just fills the boxes above. */}
+              <div id="codCreditHint" class="cod-credit-hint" style="display:none;">
+                <span id="codCreditHintText"></span>
+                <button type="button" id="codCreditHintApply" class="cod-offer-apply">Apply</button>
+              </div>
+              <p id="codCreditHintMore" class="cod-credit-hint-more" style="display:none;"></p>
               <p id="codCreditMsg" class="cod-error" style="display:none;"></p>
               {/* Order-level note. For a cheese and char-grill store this is the field
                    that matters most: an allergy or a "no nut cross-contact" request
@@ -293,7 +299,17 @@ const ogImageIsCard = !ogImageProp;
             </div>
           </>
         )}
-      
+
+        {/* Actions LAST in the footer and pinned (A33): the footer is the one
+            scroll region, so only a last-child sticky block stays visible at
+            every scroll position. */}
+        <div id="cartActions" class="cart-actions">
+          <a href="#" id="cartCheckoutBtn" target="_blank" rel="noopener" class="btn btn-primary cart-checkout-btn">Checkout via WhatsApp 💬</a>
+          {storeConfig?.codEnabled === true && (
+            <button type="button" id="cartCodBtn" class="btn btn-secondary cart-checkout-btn" style="margin-top:0.6rem;">Pay on Delivery 💵</button>
+          )}
+        </div>
+
       <script type="application/json" id="crossSellData" set:html={JSON.stringify(crossSells)}></script></div>
     </div>
   </div>
@@ -726,7 +742,10 @@ const ogImageIsCard = !ogImageProp;
     .cart-backdrop.open { display: block; }
 
     .cart-drawer {
-      position: fixed; top: 0; right: 0; height: 100vh; width: min(400px, 92vw);
+      /* 100dvh, not 100vh: on a phone 100vh is the LARGE viewport (address bar
+         hidden), so a pinned bottom action would sit under the browser chrome
+         while the bar is visible. dvh tracks the real visible height. */
+      position: fixed; top: 0; right: 0; height: 100vh; height: 100dvh; width: min(400px, 92vw);
       background: var(--bg-parchment); z-index: 220; transform: translateX(100%);
       transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1); box-shadow: -10px 0 30px rgba(0,0,0,0.15);
     }
@@ -743,20 +762,38 @@ const ogImageIsCard = !ogImageProp;
     /* min-height:0 lets the items area SHRINK when the COD form below grows —
        without it a flex item never shrinks below its content, so opening the
        form pushed the footer past the drawer's 100vh with no way to scroll
-       (owner report 2026-10-29: "scroll doesn't move down to type address"). */
-    .cart-items { flex: 1; min-height: 0; overflow-y: auto; padding: var(--space-sm) var(--space-md); }
+       (owner report 2026-10-29: "scroll doesn't move down to type address").
+       The 7rem floor keeps a readable list above the footer (A33): before it,
+       an expanded form squeezed the items to 32px. */
+    .cart-items { flex: 1; min-height: 7rem; overflow-y: auto; padding: var(--space-sm) var(--space-md); }
     /* .cart-item* / .cart-empty / .qty-btn rules live in global.css, not here —
        these elements are injected via innerHTML at runtime (renderCart() in the
        script below), so they never get Astro's scoped data-astro-cid attribute
        and scoped styles here would silently never match them. */
 
     /* The footer carries the whole COD form, which is taller than the drawer.
-       overflow-y here gives the form its own scroll; min-height:0 lets this
-       flex item shrink so the scroll actually engages (owner report
-       2026-10-29: the drawer "got stuck" and the address fields were
-       unreachable). overscroll-behavior keeps a footer scroll from chaining
-       into the page behind the drawer (nanoliss 2026-12-10 parity). */
-    .cart-footer { padding: var(--space-md); border-top: 1px solid var(--border-hairline); overflow-y: auto; overscroll-behavior: contain; min-height: 0; }
+       It is the ONE bounded scroll region (A33): max-height stops it growing
+       without limit on short phones, overflow-y gives it the scroll, and
+       min-height:0 lets this flex item shrink so the scroll actually engages
+       (owner report 2026-10-29: the drawer "got stuck" and the address fields
+       were unreachable). overscroll-behavior keeps a footer scroll from
+       chaining into the page behind the drawer. */
+    .cart-footer {
+      padding: var(--space-md); border-top: 1px solid var(--border-hairline);
+      overflow-y: auto; overscroll-behavior: contain; min-height: 0;
+      max-height: min(70dvh, calc(100dvh - 12rem));
+    }
+    /* Checkout/actions stay visible at every footer scroll position: the block
+       is the footer's LAST child and sticks to its bottom edge, with an opaque
+       background so content scrolls underneath it (A33; same pattern as
+       nanoliss SideCart). Negative margins span the footer's padding. */
+    .cart-actions {
+      position: sticky; bottom: 0; z-index: 5;
+      margin: 0 calc(-1 * var(--space-md)) calc(-1 * var(--space-md));
+      padding: var(--space-sm) var(--space-md) var(--space-md);
+      background: var(--bg-parchment);
+      border-top: 1px solid var(--border-hairline);
+    }
     .cart-summary { margin-bottom: var(--space-sm); }
     .cart-summary-row {
       display: flex; justify-content: space-between; font-size: 0.85rem; color: var(--text-espresso-soft);
@@ -779,20 +816,28 @@ const ogImageIsCard = !ogImageProp;
     .cod-input:focus { outline: 2px solid var(--accent-gold-deep); outline-offset: 0; border-color: var(--accent-gold-deep); }
     .cod-error { color: var(--accent-berry-deep); font-size: 0.85rem; font-weight: 600; margin: 0.2rem 0 0.6rem; }
     .cod-form-hint { font-size: 0.78rem; color: var(--text-espresso-soft); margin: 0 0 0.6rem; }
-    /* Offers are the one COD block whose height Console decides (live promos),
-       and they sit ABOVE the submit button. Cap them with their own scroll so
-       an expanded drawer can never push the COD form's controls / checkout
-       out of reach on a short phone (nanoliss 2026-12-10 parity). The drawer
-       is always the mobile layout here (min(400px, 92vw)), so no breakpoint. */
+    /* Offers are the one COD block whose height Console decides (live promos).
+       They sit ABOVE the submit button. NO nested scroller here (A33): the
+       earlier capped-body approach passed at 844px but trapped touch at the
+       scroller's edges on 667/568px phones. The footer is the one scroll
+       region, so the offers simply flow inside it. */
     .cod-offers {
       margin: 0.2rem 0 0.6rem; padding: 0.6rem 0.75rem; background: var(--bg-parchment-alt); border-radius: var(--radius-sm);
-      max-height: min(38vh, 300px); overflow-y: auto; overscroll-behavior: contain;
     }
     .cod-offers-title { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-espresso); margin: 0 0 0.4rem; }
     .cod-offer-row { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.25rem 0; }
     .cod-offer-code { font-weight: 700; font-size: 0.85rem; color: var(--text-espresso); }
     .cod-offer-desc { font-size: 0.78rem; color: var(--text-espresso-soft); }
     .cod-offer-apply { font-size: 0.78rem; font-weight: 700; color: var(--accent-gold-deep); background: none; border: none; cursor: pointer; padding: 0.2rem 0; }
+    /* Unapplied-credit hint (A33): offers ONE code - soonest expiry, then the
+       largest - and lists the rest, so other credits are never invisible. */
+    .cod-credit-hint {
+      display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;
+      margin: 0 0 0.4rem; padding: 0.45rem 0.6rem; background: var(--bg-parchment-alt);
+      border: 1px solid var(--border-hairline); border-radius: var(--radius-sm);
+      font-size: 0.78rem; color: var(--text-espresso-soft);
+    }
+    .cod-credit-hint-more { font-size: 0.74rem; color: var(--text-muted); margin: 0 0 0.5rem; }
     .cart-summary-credit { color: var(--accent-gold-deep); font-weight: 700; }
     .cod-success { margin-top: 0.9rem; padding: 1rem; text-align: center; background: var(--bg-parchment-alt); border-radius: var(--radius-sm); }
     .cod-success-title { font-family: var(--font-display); font-size: 1.3rem; color: var(--text-espresso); margin: 0 0 0.4rem; }
@@ -1318,11 +1363,16 @@ if (window.GobbleCart) {
       if (!codForm) return;
       const open = codForm.style.display !== 'none';
       codForm.style.display = open ? 'none' : 'block';
+      // The button now lives in the pinned actions bar, so its label must say
+      // what the NEXT tap does, not keep offering a form that is already open.
+      cartCodBtn.textContent = open ? 'Pay on Delivery 💵' : 'Hide delivery details';
       if (codError) codError.style.display = 'none';
       if (codSuccess) codSuccess.style.display = 'none';
-      // Offers depend on the live cart — refresh each time the form opens.
+      // Offers and credits depend on the live cart/account — refresh each
+      // time the form opens.
       if (!open) {
         refreshCodOffers();
+        loadStoreCredits();
         // The form lives in the footer's own scroll container (it is taller
         // than the drawer). Bring its top field into view on open, or on a
         // short screen the customer sees the summary and a dead scroll.
@@ -1419,19 +1469,97 @@ if (window.GobbleCart) {
       el.textContent = msg;
       el.style.display = msg ? 'block' : 'none';
     }
+    // Per-code meta from /api/account/credits (balance, expiry) or a validate
+    // probe (balance only). The applied chip answers "what is LEFT and when
+    // does it DIE" from this (A33), not just what was spent.
+    const creditMeta: Record<string, { balance?: number; expiresAt?: string }> = {};
+    let storeCreditList: any[] = [];
+    let creditsLoaded = false;
+    let hintCreditCode = '';
+    let lastCreditPreview: { code: string | null; amount: number } = { code: null, amount: 0 };
+
+    function shortDate(iso: string): string {
+      const t = Date.parse(iso);
+      if (Number.isNaN(t)) return '';
+      return new Date(t).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+    }
+
     function renderCreditPreview(code: string | null, amount: number) {
+      lastCreditPreview = { code, amount };
       const row = document.getElementById('cartCreditRow');
       const label = document.getElementById('cartCreditLabel');
       const line = document.getElementById('cartCreditAmountLine');
       if (!row || !label || !line) return;
       if (code && amount > 0) {
         label.textContent = 'Store credit (' + code + ')';
-        line.textContent = '−' + formatPrice(amount);
+        const meta = creditMeta[code.toUpperCase()];
+        const bits = [formatPrice(amount) + ' off'];
+        if (meta && typeof meta.balance === 'number') {
+          bits.push(formatPrice(Math.max(0, meta.balance - amount)) + ' left');
+        }
+        const exp = meta?.expiresAt ? shortDate(meta.expiresAt) : '';
+        if (exp) bits.push('exp ' + exp);
+        line.textContent = bits.join(' · ');
         row.style.display = '';
       } else {
         row.style.display = 'none';
       }
     }
+
+    // Unapplied-credit hint (A33): one credit is OFFERED, the rest are LISTED.
+    // Soonest-expiring first (a code dying next week is worth more than one
+    // dying next year), then the largest; unknown expiry sorts last.
+    function expOf(c: { expiresAt?: string }): number {
+      const t = Date.parse(c?.expiresAt || '');
+      return Number.isNaN(t) ? Infinity : t;
+    }
+    function renderCreditHint() {
+      const box = document.getElementById('codCreditHint');
+      const text = document.getElementById('codCreditHintText');
+      const more = document.getElementById('codCreditHintMore');
+      if (!box || !text || !more) return;
+      const usable = storeCreditList
+        .filter((c) => c && c.code && Number(c.balance) > 0)
+        .map((c) => ({ code: String(c.code).toUpperCase(), balance: Number(c.balance), expiresAt: typeof c.expiresAt === 'string' ? c.expiresAt : undefined }))
+        .sort((a, b) => expOf(a) - expOf(b) || b.balance - a.balance);
+      if (!usable.length) { box.style.display = 'none'; more.style.display = 'none'; return; }
+      const first = usable[0];
+      hintCreditCode = first.code;
+      text.textContent = 'You have ' + formatPrice(first.balance) + ' store credit (' + first.code + ')';
+      box.style.display = '';
+      const rest = usable.slice(1).map((c) => c.code + ' (' + formatPrice(c.balance) + ')');
+      more.textContent = rest.length ? 'Also available: ' + rest.join(' · ') : '';
+      more.style.display = rest.length ? '' : 'none';
+    }
+
+    // The signed-in shopper's unused credits (Console me/credits via the local
+    // proxy). Fetched once per page load; a failure just leaves the hint empty.
+    async function loadStoreCredits() {
+      if (creditsLoaded) { renderCreditHint(); return; }
+      creditsLoaded = true;
+      try {
+        const res = await fetch('/api/account/credits');
+        if (res.ok) {
+          const data = await res.json().catch(() => ({}));
+          storeCreditList = Array.isArray(data.credits) ? data.credits : [];
+          for (const c of storeCreditList) {
+            if (c && c.code) creditMeta[String(c.code).toUpperCase()] = { balance: Number(c.balance) || 0, expiresAt: typeof c.expiresAt === 'string' ? c.expiresAt : undefined };
+          }
+        }
+      } catch { /* hint simply never renders */ }
+      renderCreditHint();
+      // The listing can land AFTER the first chip paint — repaint it so the
+      // remainder and expiry are never lost to a race (A33).
+      renderCreditPreview(lastCreditPreview.code, lastCreditPreview.amount);
+    }
+    document.getElementById('codCreditHintApply')?.addEventListener('click', () => {
+      const input = document.getElementById('codCredit') as HTMLInputElement | null;
+      const amount = document.getElementById('codCreditAmount') as HTMLInputElement | null;
+      if (!input || !hintCreditCode) return;
+      input.value = hintCreditCode;
+      amount?.focus();
+      queueCreditCheck();
+    });
     async function checkCredit() {
       const codeEl = document.getElementById('codCredit') as HTMLInputElement | null;
       const amtEl = document.getElementById('codCreditAmount') as HTMLInputElement | null;
@@ -1482,6 +1610,10 @@ if (window.GobbleCart) {
           showCreditMsg('This store credit has already been used.');
           return;
         }
+        // MERGE, never replace: the listing may already know this code's
+        // expiry, and a probe must not wipe it (the chip lost "exp …" once).
+        const metaKey = String(data.code || code).toUpperCase();
+        creditMeta[metaKey] = { ...creditMeta[metaKey], balance: available };
         renderCreditPreview(data.code || code, Math.min(spend, available, cartPreviewTotal()));
       } catch {
         // Preview only — submit re-validates. Stay silent, not wrong.
