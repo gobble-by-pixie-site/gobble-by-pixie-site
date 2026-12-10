@@ -170,3 +170,16 @@ module had no cache despite `fetchProductBySlug`'s comment saying it did.
   18/18 requests 200 across `/`, `/menu`, `/about`; edge cache serving `HIT`
   at `Age: 122` on `/about`, i.e. the 300 s rule is in effect (the origin still
   sends `s-maxage=60`).
+
+## 2026-12-10 - drawer/store-credit parity: capped offers, complete-code probing
+
+The cart drawer's expanding COD block now keeps Checkout reachable on short
+phones: the footer owns its scroll (pre-existing 2026-10-29 fix) with
+`overscroll-behavior: contain`, and the live-offers block is capped at
+`min(38vh, 300px)` with its own scroll. The store-credit box probes
+`/api/coupons/validate` only for complete-looking codes (`CREDIT-` is 13
+chars) and a CREDIT- code that does not resolve reads "Credit code not found -
+check the full code". Gobble has no `/api/account/credits` hint in the drawer,
+so the nanoliss hint/amount-reveal half is NOT applicable and was not added.
+Browser-verified at 390x844, 320x568, 390x667 (Edge); guard:
+`tests/smoke/store-credit-drawer.test.mjs`. Details in `CLAUDE.md`.

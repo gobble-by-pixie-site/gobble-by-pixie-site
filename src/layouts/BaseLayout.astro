@@ -754,8 +754,9 @@ const ogImageIsCard = !ogImageProp;
        overflow-y here gives the form its own scroll; min-height:0 lets this
        flex item shrink so the scroll actually engages (owner report
        2026-10-29: the drawer "got stuck" and the address fields were
-       unreachable). */
-    .cart-footer { padding: var(--space-md); border-top: 1px solid var(--border-hairline); overflow-y: auto; min-height: 0; }
+       unreachable). overscroll-behavior keeps a footer scroll from chaining
+       into the page behind the drawer (nanoliss 2026-12-10 parity). */
+    .cart-footer { padding: var(--space-md); border-top: 1px solid var(--border-hairline); overflow-y: auto; overscroll-behavior: contain; min-height: 0; }
     .cart-summary { margin-bottom: var(--space-sm); }
     .cart-summary-row {
       display: flex; justify-content: space-between; font-size: 0.85rem; color: var(--text-espresso-soft);
@@ -778,7 +779,15 @@ const ogImageIsCard = !ogImageProp;
     .cod-input:focus { outline: 2px solid var(--accent-gold-deep); outline-offset: 0; border-color: var(--accent-gold-deep); }
     .cod-error { color: var(--accent-berry-deep); font-size: 0.85rem; font-weight: 600; margin: 0.2rem 0 0.6rem; }
     .cod-form-hint { font-size: 0.78rem; color: var(--text-espresso-soft); margin: 0 0 0.6rem; }
-    .cod-offers { margin: 0.2rem 0 0.6rem; padding: 0.6rem 0.75rem; background: var(--bg-parchment-alt); border-radius: var(--radius-sm); }
+    /* Offers are the one COD block whose height Console decides (live promos),
+       and they sit ABOVE the submit button. Cap them with their own scroll so
+       an expanded drawer can never push the COD form's controls / checkout
+       out of reach on a short phone (nanoliss 2026-12-10 parity). The drawer
+       is always the mobile layout here (min(400px, 92vw)), so no breakpoint. */
+    .cod-offers {
+      margin: 0.2rem 0 0.6rem; padding: 0.6rem 0.75rem; background: var(--bg-parchment-alt); border-radius: var(--radius-sm);
+      max-height: min(38vh, 300px); overflow-y: auto; overscroll-behavior: contain;
+    }
     .cod-offers-title { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-espresso); margin: 0 0 0.4rem; }
     .cod-offer-row { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.25rem 0; }
     .cod-offer-code { font-weight: 700; font-size: 0.85rem; color: var(--text-espresso); }
@@ -1437,6 +1446,10 @@ if (window.GobbleCart) {
         showCreditMsg('Enter an amount, or leave blank for the full balance.');
         return;
       }
+      // Probe only a COMPLETE-looking code: a half-typed CREDIT- code would
+      // otherwise flash "not found" while the shopper is still typing it
+      // (nanoliss parity, 2026-12-10). CREDIT- codes are 13 chars.
+      if (code.length < 6 || (code.startsWith('CREDIT-') && code.length < 13)) return;
       const seq = ++creditCheckSeq;
       try {
         const res = await fetch('/api/coupons/validate', {
@@ -1451,7 +1464,12 @@ if (window.GobbleCart) {
         if (seq !== creditCheckSeq) return;
         const data = await res.json().catch(() => ({}));
         if (!res.ok || !data.valid) {
-          showCreditMsg(data.error || 'Invalid store credit code.');
+          // A CREDIT- code that doesn't resolve is a mistyped/incomplete code,
+          // not a promo failure — say so instead of echoing Console's coupon
+          // wording (nanoliss parity, 2026-12-10).
+          showCreditMsg(code.startsWith('CREDIT-')
+            ? 'Credit code not found - check the full code'
+            : (data.error || 'Invalid store credit code.'));
           return;
         }
         if (data.kind !== 'credit') {

@@ -582,3 +582,36 @@ applied). Byte-identical in all six storefront repos; contract:
 `linear-console/docs/STOREFRONT-STANDARDS.md` §A24. The account page is
 auth-gated and has no signed-in user yet, so final visual confirmation is
 the owner's once a customer account exists.
+
+## 2026-12-10 - cart drawer / store-credit parity with nanoliss (viewport-verified)
+
+Ported nanoliss.com's 2026-12-10 drawer/store-credit fixes **where this repo has
+the feature**. Gobble's drawer has NO unapplied-credit hint fed by
+`/api/account/credits` - that route does not exist here (grep: zero hits for
+`account/credits` in `src/`), so the hint (and its "points were converted"
+wording / "how much?" reveal) is deliberately NOT invented. The codes/credit
+section here is the COD form (`#codForm`): coupon + credit code/amount +
+live offers.
+
+- **Expanded drawer never strands checkout.** The footer already owned its
+  scroll (the 2026-10-29 fix). Now `.cart-footer` also gets
+  `overscroll-behavior: contain` (no scroll chaining into the page behind the
+  drawer) and `.cod-offers` - the one block whose height Console decides -
+  is capped at `max-height: min(38vh, 300px)` with its own scroll. No
+  breakpoint split: this drawer is always the phone layout
+  (`width: min(400px, 92vw)`).
+- **Browser-verified in Edge** at 390x844, 320x568 and 390x667, expanded AND
+  collapsed: the footer scrolls its 1300+px content in a 269-559px box and
+  both Checkout and "Place COD Order" are reachable at every size; the offers
+  block caps at 300 / 216 / 254px respectively and scrolls internally. (COD
+  is OFF for this tenant, so the expanded state was measured with the COD
+  block temporarily forced open in the dev server only - reverted, never
+  committed.)
+- **CREDIT- codes probe only when complete.** `checkCredit()` now returns
+  before `/api/coupons/validate` for codes under 6 chars, and for `CREDIT-`
+  codes under 13 chars (the full length) - a half-typed code no longer flashes
+  an error. A CREDIT- code that does not resolve says "Credit code not found -
+  check the full code" instead of echoing Console's promo/coupon error; other
+  codes keep the server wording.
+- Guard: `tests/smoke/store-credit-drawer.test.mjs` (registered in `npm test`)
+  pins the scroll cap, the pre-probe guard ORDER and the CREDIT- wording.
