@@ -111,3 +111,9 @@ rows (nothing hides - an entered code stays in its box, so no lone Apply can
 appear). Guard: `tests/smoke/store-credit-drawer.test.mjs` (registered in
 `npm test`) pins the trap guard, the layout rules, the chip and the hint.
 
+## 2026-12-11 - Astro 7.5.0 upgraded, build + tests verified
+
+`astro` 7.4.10 -> 7.5.0 (`^7.5.0` in package.json, lockfile updated; same
+7.x major, no config changes). `npm test` 47/47 pass and `npm run build`
+(astro build + the hover-CSS gate) is green on 7.5.0.
+
