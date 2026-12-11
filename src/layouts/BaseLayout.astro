@@ -1439,7 +1439,7 @@ if (window.GobbleCart) {
             couponCode,
             creditCode,
             creditAmount,
-            pointsAmount: appliedPoints > 0 ? Math.min(appliedPoints, Math.floor(cartPreviewTotal() * 50) / 100) : undefined,
+            pointsAmount: appliedPoints > 0 ? Math.floor(Math.min(appliedPoints, cartPreviewTotal() * 0.5)) : undefined,
           }),
         });
         const data = await res.json().catch(() => ({}));
@@ -1519,7 +1519,7 @@ if (window.GobbleCart) {
       const line = document.getElementById('cartPointsAmountLine');
       const btn = document.getElementById('codPointsApply');
       if (!row || !line) return;
-      const pts = appliedPoints > 0 ? Math.min(appliedPoints, Math.floor(cartPreviewTotal() * 50) / 100) : 0;
+      const pts = appliedPoints > 0 ? Math.floor(Math.min(appliedPoints, cartPreviewTotal() * 0.5)) : 0;
       if (pts > 0) {
         line.textContent = '−' + formatPrice(pts);
         row.style.display = '';
@@ -1545,7 +1545,7 @@ if (window.GobbleCart) {
       if (amt !== null && (!Number.isFinite(amt) || amt < 1)) { show('Enter an amount of at least ₹1, or leave blank to use all points.'); return; }
       const usable = Math.min(amt ?? pointsBalance, pointsBalance, Math.floor(cartPreviewTotal() * 50) / 100);
       if (!(usable > 0)) { show('No points available for this order.'); return; }
-      appliedPoints = Math.floor(usable * 100) / 100;
+      appliedPoints = Math.floor(usable);
       show(formatPrice(appliedPoints) + ' points applied');
       renderPointsPreview();
     });
