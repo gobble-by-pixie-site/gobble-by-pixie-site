@@ -228,6 +228,7 @@ const ogImageIsCard = !ogImageProp;
           <div class="cart-summary-row"><span>CGST (2.5%)</span><span id="cartCgst">₹0</span></div>
           <div class="cart-summary-row"><span>SGST (2.5%)</span><span id="cartSgst">₹0</span></div>
           <div class="cart-summary-row cart-summary-credit" id="cartCreditRow" style="display:none;"><span id="cartCreditLabel">Store credit</span><span id="cartCreditAmountLine">−₹0</span></div>
+          <div class="cart-summary-row cart-summary-credit" id="cartPointsRow" style="display:none;"><span>Loyalty points</span><span id="cartPointsAmountLine">−₹0</span></div>
           <div class="cart-summary-row cart-summary-total"><span>Total (incl. GST)</span><span id="cartTotalAmount">₹0</span></div>
         </div>
         <p class="cart-unpriced-note" id="cartUnpricedNote" style="display:none;">Some items are priced on request — final total confirmed on WhatsApp.</p>
@@ -259,6 +260,14 @@ const ogImageIsCard = !ogImageProp;
               </select>
               <p id="codStateMsg" class="cod-form-hint" style="display:none;"></p>
               <input id="codCoupon" class="cod-input" type="text" placeholder="Coupon code (optional)" autocomplete="off" />
+              <div id="codPointsRow" style="display:none;margin-top:0.5rem;">
+                <div style="display:flex;gap:0.5rem;align-items:center;">
+                  <span class="cod-form-hint" style="margin:0;">Points: <span id="codPointsBalance"></span></span>
+                  <input id="codPointsAmount" class="cod-input" type="number" inputmode="numeric" min="1" step="1" placeholder="₹" aria-label="Loyalty points to use (blank = all eligible)" style="width:6.5rem;flex-shrink:0;" />
+                  <button type="button" id="codPointsApply" class="cod-offer-apply">Apply</button>
+                </div>
+                <p id="codPointsMsg" class="cod-error" style="display:none;"></p>
+              </div>
               <div style="display:flex;gap:0.5rem;">
                 <input id="codCredit" class="cod-input" type="text" placeholder="Store credit code (optional)" autocomplete="off" style="flex:1;min-width:0;" />
                 <input id="codCreditAmount" class="cod-input" type="number" min="1" step="1" placeholder="₹ amount" aria-label="How much store credit to use" style="width:6.5rem;flex-shrink:0;" />
@@ -838,6 +847,11 @@ const ogImageIsCard = !ogImageProp;
       font-size: 0.78rem; color: var(--text-espresso-soft);
     }
     .cod-credit-hint-more { font-size: 0.74rem; color: var(--text-muted); margin: 0 0 0.5rem; }
+    /* Amount fields: no native spinners (owner, 2026-12-12 — stray arrows
+       change amounts). Numeric keyboards come from inputmode. */
+    input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
     .cart-summary-credit { color: var(--accent-gold-deep); font-weight: 700; }
     .cod-success { margin-top: 0.9rem; padding: 1rem; text-align: center; background: var(--bg-parchment-alt); border-radius: var(--radius-sm); }
     .cod-success-title { font-family: var(--font-display); font-size: 1.3rem; color: var(--text-espresso); margin: 0 0 0.4rem; }
@@ -1372,7 +1386,7 @@ if (window.GobbleCart) {
       // time the form opens.
       if (!open) {
         refreshCodOffers();
-        loadStoreCredits();
+        loadStoreCredits(); loadLoyaltyPoints();
         // The form lives in the footer's own scroll container (it is taller
         // than the drawer). Bring its top field into view on open, or on a
         // short screen the customer sees the summary and a dead scroll.
@@ -1425,6 +1439,7 @@ if (window.GobbleCart) {
             couponCode,
             creditCode,
             creditAmount,
+            pointsAmount: appliedPoints > 0 ? Math.min(appliedPoints, Math.floor(cartPreviewTotal() * 50) / 100) : undefined,
           }),
         });
         const data = await res.json().catch(() => ({}));
@@ -1477,6 +1492,63 @@ if (window.GobbleCart) {
     let creditsLoaded = false;
     let hintCreditCode = '';
     let lastCreditPreview: { code: string | null; amount: number } = { code: null, amount: 0 };
+    let appliedPoints = 0;
+    let pointsBalance = 0;
+    let pointsLoaded = false;
+
+    async function loadLoyaltyPoints() {
+      if (pointsLoaded) return;
+      pointsLoaded = true;
+      try {
+        const res = await fetch('/api/account/loyalty');
+        if (!res.ok) return;
+        const data = await res.json().catch(() => null);
+        const pts = Number((data as any)?.points ?? (data as any)?.loyaltyPoints ?? 0) || 0;
+        pointsBalance = pts;
+        if (pts > 0) {
+          const row = document.getElementById('codPointsRow');
+          const bal = document.getElementById('codPointsBalance');
+          if (row) row.style.display = 'block';
+          if (bal) bal.textContent = String(pts);
+        }
+      } catch { /* points row simply stays hidden */ }
+    }
+
+    function renderPointsPreview() {
+      const row = document.getElementById('cartPointsRow');
+      const line = document.getElementById('cartPointsAmountLine');
+      const btn = document.getElementById('codPointsApply');
+      if (!row || !line) return;
+      const pts = appliedPoints > 0 ? Math.min(appliedPoints, Math.floor(cartPreviewTotal() * 50) / 100) : 0;
+      if (pts > 0) {
+        line.textContent = '−' + formatPrice(pts);
+        row.style.display = '';
+        if (btn) btn.textContent = 'Remove';
+      } else {
+        row.style.display = 'none';
+        if (btn) btn.textContent = 'Apply';
+      }
+    }
+
+    document.getElementById('codPointsApply')?.addEventListener('click', () => {
+      const msg = document.getElementById('codPointsMsg');
+      const show = (t: string) => { if (msg) { msg.textContent = t; msg.style.display = 'block'; } };
+      if (appliedPoints > 0) {
+        appliedPoints = 0;
+        if (msg) msg.style.display = 'none';
+        renderPointsPreview();
+        return;
+      }
+      if (lastCreditPreview.code) { show('Remove the store credit code to use points.'); return; }
+      const raw = (document.getElementById('codPointsAmount') as HTMLInputElement | null)?.value.trim() ?? '';
+      const amt = raw === '' ? null : Number(raw);
+      if (amt !== null && (!Number.isFinite(amt) || amt < 1)) { show('Enter an amount of at least ₹1, or leave blank to use all points.'); return; }
+      const usable = Math.min(amt ?? pointsBalance, pointsBalance, Math.floor(cartPreviewTotal() * 50) / 100);
+      if (!(usable > 0)) { show('No points available for this order.'); return; }
+      appliedPoints = Math.floor(usable * 100) / 100;
+      show(formatPrice(appliedPoints) + ' points applied');
+      renderPointsPreview();
+    });
 
     function shortDate(iso: string): string {
       const t = Date.parse(iso);
@@ -1563,6 +1635,7 @@ if (window.GobbleCart) {
     async function checkCredit() {
       const codeEl = document.getElementById('codCredit') as HTMLInputElement | null;
       const amtEl = document.getElementById('codCreditAmount') as HTMLInputElement | null;
+      if (appliedPoints > 0) { showCreditMsg('Remove loyalty points to use a store credit code.'); return; }
       const emailEl = document.getElementById('codEmail') as HTMLInputElement | null;
       const code = (codeEl?.value || '').trim().toUpperCase();
       showCreditMsg('');
@@ -1614,6 +1687,8 @@ if (window.GobbleCart) {
         // expiry, and a probe must not wipe it (the chip lost "exp …" once).
         const metaKey = String(data.code || code).toUpperCase();
         creditMeta[metaKey] = { ...creditMeta[metaKey], balance: available };
+        appliedPoints = 0;
+        renderPointsPreview();
         renderCreditPreview(data.code || code, Math.min(spend, available, cartPreviewTotal()));
       } catch {
         // Preview only — submit re-validates. Stay silent, not wrong.

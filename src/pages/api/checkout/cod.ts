@@ -31,6 +31,7 @@ export const POST: APIRoute = async ({ request, cookies }) => {
   const creditCode =
     typeof body?.creditCode === "string" && body.creditCode.trim() ? body.creditCode.trim().toUpperCase() : undefined;
   const creditAmount = typeof body?.creditAmount === "number" ? body.creditAmount : undefined;
+  const pointsAmount = typeof body?.pointsAmount === "number" ? body.pointsAmount : undefined;
 
   if (!rawItems.length) {
     return new Response(JSON.stringify({ error: "Cart is empty." }), { status: 400 });
@@ -151,6 +152,7 @@ export const POST: APIRoute = async ({ request, cookies }) => {
         couponCode,
         creditCode,
         creditAmount,
+        pointsAmount,
         customerEmail: email,
         // Name and phone go BOTH here and at the top level. Inside the address
         // object they are decoration Console ignores; as customerName/
