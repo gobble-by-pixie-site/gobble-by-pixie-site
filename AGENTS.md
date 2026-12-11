@@ -100,7 +100,10 @@ Fixed in `BaseLayout.astro` (+ `src/pages/api/account/credits.ts`):
   validate balance minus the amount, the expiry from the new
   `/api/account/credits` proxy (Console `me/credits`). A validate probe
   MERGES into known meta (replacing it silently wiped the expiry) and the
-  chip repaints when the listing lands after first paint.
+  chip repaints when the listing lands after first paint. The probe forwards
+  the session cookie (2026-12-12): owned credit only validates for its
+  owner, so an anonymous probe answers `needsSession` and no chip paints —
+  signed-in owners are unaffected.
 - The unapplied hint offers ONE credit - soonest-expiring first, then the
   largest, unknown expiry last - and lists the rest as
   `Also available: CODE (₹X)`.
