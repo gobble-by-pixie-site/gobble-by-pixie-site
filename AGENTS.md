@@ -103,7 +103,10 @@ Fixed in `BaseLayout.astro` (+ `src/pages/api/account/credits.ts`):
   chip repaints when the listing lands after first paint. The probe forwards
   the session cookie (2026-12-12): owned credit only validates for its
   owner, so an anonymous probe answers `needsSession` and no chip paints —
-  signed-in owners are unaffected.
+  signed-in owners are unaffected. Points spend directly in the same box
+  area (2026-12-12): balance row from `/api/account/loyalty`, amount capped
+  at 50% of goods, exclusive with a credit code, rides `pointsAmount` to
+  Console COD create (debited there at order creation).
 - The unapplied hint offers ONE credit - soonest-expiring first, then the
   largest, unknown expiry last - and lists the rest as
   `Also available: CODE (₹X)`.
