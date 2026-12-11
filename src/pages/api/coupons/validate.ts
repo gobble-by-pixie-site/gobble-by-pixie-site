@@ -1,5 +1,6 @@
 import type { APIRoute } from "astro";
 import { consoleUrl, consoleKey } from "../../../lib/env";
+import { SESSION_COOKIE } from "../../../lib/auth-session";
 
 export const prerender = false;
 
@@ -9,7 +10,7 @@ export const prerender = false;
  * `kind: "credit"` answer the credit box needs to tell a promo code from
  * store credit before the order is ever submitted.
  */
-export const POST: APIRoute = async ({ request }) => {
+export const POST: APIRoute = async ({ request, cookies }) => {
   const body = await request.json().catch(() => null);
   const code = typeof body?.code === "string" ? body.code.trim().toUpperCase() : "";
   const cartTotal = Number(body?.cartTotal);
@@ -29,9 +30,14 @@ export const POST: APIRoute = async ({ request }) => {
   }
 
   try {
+    const sessionToken = cookies.get(SESSION_COOKIE)?.value;
     const res = await fetch(`${BASE_URL.replace(/\/$/, "")}/api/public/coupons/validate`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", "X-Storefront-Api-Key": API_KEY },
+      headers: {
+        "Content-Type": "application/json",
+        "X-Storefront-Api-Key": API_KEY,
+        ...(sessionToken ? { "X-Customer-Session-Token": sessionToken } : {}),
+      },
       body: JSON.stringify({ code, cartTotal, customerEmail }),
       signal: AbortSignal.timeout(10000),
     });
