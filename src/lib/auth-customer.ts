@@ -55,10 +55,15 @@ async function callConsole<T>(
 }
 
 export function signup(email: string, password: string, name: string, phone: string) {
-  return callConsole<{ customer: unknown; sessionToken: string }>("/api/public/customers/signup", {
-    method: "POST",
-    body: { email, password, name, phone },
-  });
+  // sessionToken is absent when Console refuses to adopt an existing
+  // password-less row without proof (verifyRequired; 2026-12-20).
+  return callConsole<{ customer: unknown; sessionToken?: string; verifyRequired?: boolean; message?: string }>(
+    "/api/public/customers/signup",
+    {
+      method: "POST",
+      body: { email, password, name, phone },
+    },
+  );
 }
 
 export function login(email: string, password: string) {
