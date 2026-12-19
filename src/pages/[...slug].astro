@@ -11,6 +11,15 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { fetchFromConsole } from '../lib/console-client';
 
+type PageBlock = Record<string, any> & { type?: string };
+type ConsolePage = {
+  title?: string;
+  metaDescription?: string;
+  preview?: boolean;
+  content?: { blocks?: PageBlock[] };
+};
+type ConsolePageResponse = { page?: ConsolePage; preview?: boolean };
+
 const raw = Astro.url.pathname.replace(/^\/+|\/+$/g, '');
 const parts = raw.split('/').filter(Boolean);
 
@@ -33,18 +42,18 @@ const apiPath = implausible
   ? null
   : `/api/public/pages/${encodeURIComponent(segment)}${previewToken ? `?previewToken=${encodeURIComponent(previewToken)}` : ''}`;
 
-const res = apiPath ? await fetchFromConsole(apiPath) : null;
+const res = apiPath ? await fetchFromConsole<ConsolePageResponse>(apiPath) : null;
 
 const page = (res && res.page) || null;
 const isDraftPreview = Boolean(res && res.preview === true);
-const blocks = page && page.content && Array.isArray(page.content.blocks) ? page.content.blocks : [];
+const blocks: PageBlock[] = page && page.content && Array.isArray(page.content.blocks) ? page.content.blocks : [];
 
 // Render helpers mirroring this site's HomeSections.astro — same inline
 // styles, same guards. An unrecognised block type is skipped rather than
 // thrown on: a type this build doesn't know must not 500 a live page.
-const str = (b, k) => (typeof b[k] === 'string' ? b[k] : '');
-const list = (b, k) => (Array.isArray(b[k]) ? b[k] : []);
-const hasText = (s) => typeof s === 'string' && s.trim().length > 0;
+const str = (b: PageBlock, k: string) => (typeof b[k] === 'string' ? b[k] : '');
+const list = (b: PageBlock, k: string): any[] => (Array.isArray(b[k]) ? b[k] : []);
+const hasText = (s: unknown) => typeof s === 'string' && s.trim().length > 0;
 
 if (!page) {
   // Inline 404 rather than Astro.rewrite('/404'): a rewrite renders the

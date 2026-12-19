@@ -1,5 +1,4 @@
 import type { APIRoute } from "astro";
-import { fetchFromConsole } from "../../lib/console-client";
 
 export const prerender = false;
 

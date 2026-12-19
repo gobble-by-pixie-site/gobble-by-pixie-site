@@ -124,24 +124,24 @@
       addBtn.textContent = isOutOfStock ? 'Sold Out' : (hasPrice ? 'Add to Cart' : 'Enquire on WhatsApp');
 
       // Notify-me form: only for a sold-out item; resets per open.
-      const notifyWrap = document.getElementById('modalNotifyMe') as HTMLElement | null;
-      const notifyForm = document.getElementById('notifyForm') as HTMLFormElement | null;
-      const notifyMsg = document.getElementById('notifyMsg') as HTMLElement | null;
+      const notifyWrap = document.getElementById('modalNotifyMe');
+      const notifyForm = document.getElementById('notifyForm');
+      const notifyMsg = document.getElementById('notifyMsg');
       if (notifyWrap && notifyForm && notifyMsg) {
         if (isOutOfStock) {
           notifyWrap.style.display = 'block';
           notifyMsg.textContent = '';
-          (document.getElementById('notifyEmail') as HTMLInputElement).value = '';
-          (document.getElementById('notifyPhone') as HTMLInputElement).value = '';
+          document.getElementById('notifyEmail').value = '';
+          document.getElementById('notifyPhone').value = '';
           notifyForm.onsubmit = async (e) => {
             e.preventDefault();
-            const email = (document.getElementById('notifyEmail') as HTMLInputElement).value.trim();
-            const phone = (document.getElementById('notifyPhone') as HTMLInputElement).value.trim();
+            const email = document.getElementById('notifyEmail').value.trim();
+            const phone = document.getElementById('notifyPhone').value.trim();
             if (!email && !phone) {
               notifyMsg.textContent = 'Add your email, or a phone with its country code.';
               return;
             }
-            const submitBtn = notifyForm.querySelector('button[type="submit"]') as HTMLButtonElement | null;
+            const submitBtn = notifyForm.querySelector('button[type="submit"]');
             if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = 'Saving…'; }
             try {
               const res = await fetch('/api/stock-alert', {
@@ -172,7 +172,7 @@
           // Price-on-request items never enter the cart — the cart's GST
           // breakdown assumes every line has a real price. Send a direct
           // WhatsApp enquiry instead. No Business number = this button is disabled.
-          const base = (window as any).GOBBLE_WHATSAPP_HREF as string | null;
+          const base = window.GOBBLE_WHATSAPP_HREF || null;
           if (!base) return;
           const text = `Hi! I'd like to enquire about ${name} — could you share pricing and availability?`;
           window.open(base + '?text=' + encodeURIComponent(text), '_blank', 'noopener');

@@ -391,7 +391,16 @@ const occasions = ['Birthday', 'Anniversary', 'House Party', 'Gifting', 'Quiet N
   </style>
 
   <script>
-    const state = {
+    type BoardSize = { id: string; name: string; price: number; quota: { cheese: number; cracker: number; pairing: number } };
+
+    const state: {
+      step: number;
+      size: BoardSize | null;
+      cheese: string[];
+      cracker: string[];
+      pairing: string[];
+      occasion: string | null;
+    } = {
       step: 1,
       size: null,
       cheese: [],
@@ -400,37 +409,37 @@ const occasions = ['Birthday', 'Anniversary', 'House Party', 'Gifting', 'Quiet N
       occasion: null,
     };
 
-    const panels = document.querySelectorAll('.step-panel');
-    const dots = document.querySelectorAll('.dot');
-    const prevBtn = document.getElementById('prevBtn');
-    const nextBtn = document.getElementById('nextBtn');
+    const panels = document.querySelectorAll<HTMLElement>('.step-panel');
+    const dots = document.querySelectorAll<HTMLElement>('.dot');
+    const prevBtn = document.querySelector<HTMLButtonElement>('#prevBtn');
+    const nextBtn = document.querySelector<HTMLButtonElement>('#nextBtn');
 
-    function showStep(n) {
+    function showStep(n: number) {
       panels.forEach((p) => p.classList.toggle('active', Number(p.dataset.panel) === n));
       dots.forEach((d) => {
         const ds = Number(d.dataset.step);
         d.classList.toggle('active', ds === n);
         d.classList.toggle('done', ds < n);
       });
-      prevBtn.disabled = n === 1;
-      nextBtn.textContent = n === 5 ? 'Finish & Review Order' : `Continue to Step ${n + 1} →`;
+      if (prevBtn) prevBtn.disabled = n === 1;
+      if (nextBtn) nextBtn.textContent = n === 5 ? 'Finish & Review Order' : `Continue to Step ${n + 1} →`;
       state.step = n;
       window.scrollTo({ top: 120, behavior: 'smooth' });
     }
 
-    prevBtn.addEventListener('click', () => { if (state.step > 1) showStep(state.step - 1); });
-    nextBtn.addEventListener('click', () => {
+    prevBtn?.addEventListener('click', () => { if (state.step > 1) showStep(state.step - 1); });
+    nextBtn?.addEventListener('click', () => {
       if (state.step === 1 && !state.size) { alert('Please choose a board size to continue.'); return; }
       if (state.step < 5) showStep(state.step + 1);
     });
 
-    document.querySelectorAll('[data-type="size"]').forEach((btn) => {
+    document.querySelectorAll<HTMLElement>('[data-type="size"]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        document.querySelectorAll('[data-type="size"]').forEach((b) => b.classList.remove('selected'));
+        document.querySelectorAll<HTMLElement>('[data-type="size"]').forEach((b) => b.classList.remove('selected'));
         btn.classList.add('selected');
         state.size = {
-          id: btn.dataset.id,
-          name: btn.querySelector('strong').textContent,
+          id: btn.dataset.id ?? '',
+          name: btn.querySelector('strong')?.textContent ?? '',
           price: Number(btn.dataset.price),
           quota: {
             cheese: Number(btn.dataset.cheese),
@@ -444,7 +453,19 @@ const occasions = ['Birthday', 'Anniversary', 'House Party', 'Gifting', 'Quiet N
       });
     });
 
-    function toggleChip(group, name, btn) {
+    function toggleChip(group: string, name: string, btn: HTMLElement) {
+      if (group === 'occasion') {
+        // Occasions are single-select. The shared list code below used to run
+        // on state.occasion too (a string/null), so the first occasion click
+        // threw on indexOf/splice and aborted the rest of the handler.
+        state.occasion = state.occasion === name ? null : name;
+        document.querySelectorAll<HTMLElement>('[data-group="occasion"]').forEach((c) => {
+          c.classList.toggle('selected', c.dataset.name === state.occasion);
+        });
+        renderTray();
+        return;
+      }
+      if (group !== 'cheese' && group !== 'cracker' && group !== 'pairing') return;
       const quota = state.size ? state.size.quota[group] : 0;
       const list = state[group];
       const idx = list.indexOf(name);
@@ -452,60 +473,71 @@ const occasions = ['Birthday', 'Anniversary', 'House Party', 'Gifting', 'Quiet N
         list.splice(idx, 1);
         btn.classList.remove('selected');
       } else {
-        if (group !== 'occasion' && quota && list.length >= quota + 3) return;
-        if (group === 'occasion') {
-          state.occasion = name;
-          document.querySelectorAll('[data-group="occasion"]').forEach((c) => c.classList.remove('selected'));
-        }
-        else list.push(name);
+        if (quota && list.length >= quota + 3) return;
+        list.push(name);
         btn.classList.add('selected');
       }
       renderTray();
     }
 
-    document.querySelectorAll('.chip').forEach((btn) => {
-      btn.addEventListener('click', () => toggleChip(btn.dataset.group, btn.dataset.name, btn));
+    document.querySelectorAll<HTMLElement>('.chip').forEach((btn) => {
+      btn.addEventListener('click', () => toggleChip(btn.dataset.group ?? '', btn.dataset.name ?? '', btn));
     });
 
     function renderTray() {
+      const setText = (id: string, value: string) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = value;
+      };
+      const setHtml = (id: string, value: string) => {
+        const el = document.getElementById(id);
+        if (el) el.innerHTML = value;
+      };
+
       const emptyEl = document.getElementById('traySizeEmpty');
       const sizeEl = document.getElementById('traySize');
-      if (!state.size) { emptyEl.style.display = 'block'; sizeEl.style.display = 'none'; }
-      else {
-        emptyEl.style.display = 'none';
-        sizeEl.style.display = 'block';
-        sizeEl.textContent = `${state.size.name} — ₹${state.size.price}`;
+      if (!state.size) {
+        if (emptyEl) emptyEl.style.display = 'block';
+        if (sizeEl) sizeEl.style.display = 'none';
+      } else {
+        if (emptyEl) emptyEl.style.display = 'none';
+        if (sizeEl) {
+          sizeEl.style.display = 'block';
+          sizeEl.textContent = `${state.size.name} — ₹${state.size.price}`;
+        }
       }
 
       const quota = state.size ? state.size.quota : { cheese: 0, cracker: 0, pairing: 0 };
-      document.getElementById('cheeseQuota').textContent = quota.cheese;
-      document.getElementById('crackerQuota').textContent = quota.cracker;
-      document.getElementById('pairingQuota').textContent = quota.pairing;
-      document.getElementById('cheeseCount').textContent = state.cheese.length;
-      document.getElementById('crackerCount').textContent = state.cracker.length;
-      document.getElementById('pairingCount').textContent = state.pairing.length;
+      setText('cheeseQuota', String(quota.cheese));
+      setText('crackerQuota', String(quota.cracker));
+      setText('pairingQuota', String(quota.pairing));
+      setText('cheeseCount', String(state.cheese.length));
+      setText('crackerCount', String(state.cracker.length));
+      setText('pairingCount', String(state.pairing.length));
 
-      document.getElementById('trayCheese').innerHTML = state.cheese.map((c) => `<span>${c}</span>`).join('') || '<span style="opacity:.5">None selected yet</span>';
-      document.getElementById('trayCracker').innerHTML = state.cracker.map((c) => `<span>${c}</span>`).join('') || '<span style="opacity:.5">None selected yet</span>';
-      document.getElementById('trayPairing').innerHTML = state.pairing.map((c) => `<span>${c}</span>`).join('') || '<span style="opacity:.5">None selected yet</span>';
+      setHtml('trayCheese', state.cheese.map((c) => `<span>${c}</span>`).join('') || '<span style="opacity:.5">None selected yet</span>');
+      setHtml('trayCracker', state.cracker.map((c) => `<span>${c}</span>`).join('') || '<span style="opacity:.5">None selected yet</span>');
+      setHtml('trayPairing', state.pairing.map((c) => `<span>${c}</span>`).join('') || '<span style="opacity:.5">None selected yet</span>');
 
       const extraCheese = state.size ? Math.max(0, state.cheese.length - state.size.quota.cheese) * 100 : 0;
       const total = (state.size ? state.size.price : 0) + extraCheese;
-      document.getElementById('trayTotal').textContent = `₹${total}`;
-      document.getElementById('mobileTotal').textContent = `₹${total}`;
+      setText('trayTotal', `₹${total}`);
+      setText('mobileTotal', `₹${total}`);
 
       const canAdd = !!state.size;
-      [document.getElementById('trayCta'), document.getElementById('mobileCta')].forEach((btn) => {
+      [document.querySelector<HTMLButtonElement>('#trayCta'), document.querySelector<HTMLButtonElement>('#mobileCta')].forEach((btn) => {
         if (btn) btn.disabled = !canAdd;
       });
     }
 
     function addCustomPlatterToCart() {
-      if (!state.size || !window.GobbleCart) return;
-      const giftNote = document.getElementById('giftNote')?.value || '';
-      const prepNotes = document.getElementById('prepNotes')?.value || '';
-      const extraCheese = Math.max(0, state.cheese.length - state.size.quota.cheese) * 100;
-      const total = state.size.price + extraCheese;
+      const size = state.size;
+      const cart = window.GobbleCart;
+      if (!size || !cart) return;
+      const giftNote = document.querySelector<HTMLTextAreaElement>('#giftNote')?.value || '';
+      const prepNotes = document.querySelector<HTMLTextAreaElement>('#prepNotes')?.value || '';
+      const extraCheese = Math.max(0, state.cheese.length - size.quota.cheese) * 100;
+      const total = size.price + extraCheese;
 
       const noteParts = [
         state.cheese.length ? `Cream Cheeses: ${state.cheese.join(', ')}` : '',
@@ -516,15 +548,15 @@ const occasions = ['Birthday', 'Anniversary', 'House Party', 'Gifting', 'Quiet N
         prepNotes ? `Special instructions: ${prepNotes}` : '',
       ].filter(Boolean).join(' · ');
 
-      window.GobbleCart.add({
+      cart.add({
         id: 'byop-' + Date.now(),
-        name: `Custom Platter — ${state.size.name}`,
+        name: `Custom Platter — ${size.name}`,
         price: total,
         qty: 1,
         note: noteParts,
       });
 
-      [document.getElementById('trayCta'), document.getElementById('mobileCta')].forEach((btn) => {
+      [document.querySelector<HTMLButtonElement>('#trayCta'), document.querySelector<HTMLButtonElement>('#mobileCta')].forEach((btn) => {
         if (!btn) return;
         const original = btn.textContent;
         btn.textContent = 'Added to Order! ✓';
@@ -533,11 +565,11 @@ const occasions = ['Birthday', 'Anniversary', 'House Party', 'Gifting', 'Quiet N
       document.getElementById('cartToggle')?.click();
     }
 
-    document.getElementById('trayCta')?.addEventListener('click', addCustomPlatterToCart);
-    document.getElementById('mobileCta')?.addEventListener('click', addCustomPlatterToCart);
+    document.querySelector<HTMLButtonElement>('#trayCta')?.addEventListener('click', addCustomPlatterToCart);
+    document.querySelector<HTMLButtonElement>('#mobileCta')?.addEventListener('click', addCustomPlatterToCart);
 
-    document.getElementById('giftNote')?.addEventListener('input', renderTray);
-    document.getElementById('prepNotes')?.addEventListener('input', renderTray);
+    document.querySelector<HTMLTextAreaElement>('#giftNote')?.addEventListener('input', renderTray);
+    document.querySelector<HTMLTextAreaElement>('#prepNotes')?.addEventListener('input', renderTray);
 
     renderTray();
   </script>

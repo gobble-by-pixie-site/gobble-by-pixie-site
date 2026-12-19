@@ -13,7 +13,7 @@ import { PHONE_COUNTRIES } from '../lib/phone-countries.js';
           <span>🎉 100 Bonus Points Free On Signup</span>
         </div>
 
-        <form id="signup-form" class="auth-form" onsubmit="return false">
+        <form id="signup-form" class="auth-form">
           <div class="form-group">
             <label class="field-label" for="su-name">Full Name</label>
             <input id="su-name" type="text" required class="text-field" placeholder="e.g. Ananya Sharma" autocomplete="name" />
@@ -138,6 +138,8 @@ import { PHONE_COUNTRIES } from '../lib/phone-countries.js';
       }
     }
 
+    // Enter inside the form must not do a native GET submit.
+    document.getElementById('signup-form')?.addEventListener('submit', (e) => e.preventDefault());
     document.getElementById('su-btn')?.addEventListener('click', doSignup);
   </script>
 </BaseLayout>

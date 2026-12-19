@@ -3,7 +3,6 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 import ProductCard from '../../components/ProductCard.astro';
 import ProductQuickViewModal from '../../components/ProductQuickViewModal.astro';
 import { fetchProducts, getCategories, slugify } from '../../lib/fetchProducts.js';
-import { getStoreConfig } from '../../lib/store-config.js';
 
 // SSR: the menu is live Console data — no getStaticPaths, no rebuilds.
 // Unknown categories render the empty state instead of 404ing.

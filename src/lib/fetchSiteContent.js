@@ -30,6 +30,24 @@ const FALLBACK_CONTENT = {
   gstin: '07CHAPS2957P2ZL',
 };
 
+/**
+ * Editable site copy, keyed like Console's home row (`hero_title`,
+ * `bannerSpark`, `newsletterTitle`, …). Known keys keep their fallback
+ * types; the index signature covers every Console-only key.
+ *
+ * @typedef {{
+ *   tagline: string;
+ *   hero_eyebrow: string;
+ *   hero_sub: string;
+ *   hero_trust: string;
+ *   about_intro: string;
+ *   grazing_table_price: string;
+ *   fssai_number: string;
+ *   gstin: string;
+ *   [key: string]: string;
+ * }} SiteContent
+ */
+
 function parseCSV(csvText) {
   const lines = csvText.trim().split('\n');
   if (lines.length < 2) return {};
@@ -55,12 +73,16 @@ function parseCSV(csvText) {
   return content;
 }
 
+/**
+ * @returns {Promise<SiteContent>}
+ */
 export async function fetchSiteContent() {
   // PRIMARY: Console site-content about+home keys merged over fallbacks
   // (editable in Console -> Content). FALLBACK: legacy Sheet CSV.
   const { consoleUrl, consoleKey } = await import('./env');
   const base = consoleUrl();
   const key = consoleKey();
+  /** @type {SiteContent} */
   let merged = { ...FALLBACK_CONTENT };
   if (base && key) {
     try {

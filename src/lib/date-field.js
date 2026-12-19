@@ -182,7 +182,6 @@ function enhanceOne(input) {
     let html = "";
     for (let i = 0; i < lead; i++) html += "<span></span>";
     for (let d = 1; d <= total; d++) {
-      const iso = `${state.y}-${pad(state.m)}-${pad(d)}`;
       const on = chosen && chosen.y === state.y && chosen.m === state.m && chosen.d === d;
       html +=
         `<button type="button" data-day="${d}" aria-label="${MONTHS[state.m - 1]} ${d}, ${state.y}"` +

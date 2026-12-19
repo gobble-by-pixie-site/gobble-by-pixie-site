@@ -34,17 +34,18 @@ import { resolveStoreConfig } from '../lib/store-config.js';
 
 const navProducts = await fetchProducts();
 const storeConfig = await fetchStoreConfig();
-const { whatsappHref, whatsappDisplay, freeShippingThreshold } = resolveStoreConfig(storeConfig);
+const { whatsappHref, freeShippingThreshold } = resolveStoreConfig(storeConfig);
 
 // Cart cross-sells — Console collection 'cross-sells' (per-tenant, owner-editable).
-let crossSells = [];
+type CrossSell = { id: string; name: string; image_url: string; price: number };
+let crossSells: CrossSell[] = [];
 try {
   const ccRes = await fetchFromConsoleCollections();
   const coll = (ccRes?.collections ?? []).find((c) => c.slug === 'cross-sells');
   crossSells = (coll?.products ?? [])
-    .filter((p) => p.price != null)
-    .slice(0, 3)
-    .map((p) => ({ id: p.slug, name: p.name, image_url: p.image || '', price: p.discountPrice ?? p.price }));
+    .map((p) => ({ id: p.slug, name: p.name ?? '', image_url: p.image || '', price: p.discountPrice ?? p.price }))
+    .filter((p): p is CrossSell => p.price != null)
+    .slice(0, 3);
 } catch {}
 const menuCategories = getCategories(navProducts);
 
@@ -1086,7 +1087,7 @@ const ogImageIsCard = !ogImageProp;
     // header's own height changes — this exact offset drifted out of sync
     // three separate times before switching to this.
     function updateHeaderHeightVar() {
-      const header = document.querySelector('.site-header');
+      const header = document.querySelector<HTMLElement>('.site-header');
       if (!header) return;
       document.documentElement.style.setProperty('--header-height', header.offsetHeight + 'px');
     }
@@ -1122,7 +1123,7 @@ const ogImageIsCard = !ogImageProp;
     const cartSgst = document.getElementById('cartSgst');
     const cartTotalAmount = document.getElementById('cartTotalAmount');
     const cartUnpricedNote = document.getElementById('cartUnpricedNote');
-    const cartCheckoutBtn = document.getElementById('cartCheckoutBtn');
+    const cartCheckoutBtn = document.querySelector<HTMLAnchorElement>('#cartCheckoutBtn');
 
     function openCart() { cartDrawer?.classList.add('open'); cartBackdrop?.classList.add('open'); }
     function closeCart() { cartDrawer?.classList.remove('open'); cartBackdrop?.classList.remove('open'); }
@@ -1131,8 +1132,9 @@ const ogImageIsCard = !ogImageProp;
     cartClose?.addEventListener('click', closeCart);
     cartBackdrop?.addEventListener('click', closeCart);
 
-    function escapeHtml(str) {
-      return String(str ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    function escapeHtml(str: unknown) {
+      const entities: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+      return String(str ?? '').replace(/[&<>"']/g, (c) => entities[c] ?? c);
     }
 
     // Local copy of fetchProducts.js's formatPrice. That function is a server
@@ -1141,17 +1143,17 @@ const ogImageIsCard = !ogImageProp;
     // module (which is also what killed GobbleCart.subscribe, the drawer and
     // the WhatsApp checkout URL). Duplicated rather than imported to avoid a
     // cross-bundle dependency on a 6-line formatter.
-    function formatPrice(amount) {
+    function formatPrice(amount: number | null | undefined) {
       if (amount === null || amount === undefined || amount === 0) return 'Price on request';
       return new Intl.NumberFormat('en-IN', {
         style: 'currency', currency: 'INR', minimumFractionDigits: 0, maximumFractionDigits: 0,
       }).format(amount);
     }
 
-    function renderCart(items) {
+    function renderCart(items: GobbleCartItem[]) {
       const count = items.reduce((s, i) => s + (i.qty || 1), 0);
       if (cartCountEl) {
-        cartCountEl.textContent = count;
+        cartCountEl.textContent = String(count);
         cartCountEl.style.display = count > 0 ? 'flex' : 'none';
       }
 
@@ -1159,8 +1161,8 @@ const ogImageIsCard = !ogImageProp;
 
       if (!items.length) {
         cartItemsEl.innerHTML = '<p class="cart-empty">Your cart is empty. Browse the <a href="/menu">menu</a> to get started!</p>';
-        cartSummary.style.display = 'none';
-        cartUnpricedNote.style.display = 'none';
+        if (cartSummary) cartSummary.style.display = 'none';
+        if (cartUnpricedNote) cartUnpricedNote.style.display = 'none';
         if (cartCheckoutBtn) { cartCheckoutBtn.style.pointerEvents = 'none'; cartCheckoutBtn.style.opacity = '0.5'; }
         const codBtn = document.getElementById('cartCodBtn') as HTMLButtonElement | null;
         if (codBtn) { codBtn.disabled = true; codBtn.style.opacity = '0.5'; }
@@ -1199,16 +1201,16 @@ const ogImageIsCard = !ogImageProp;
 
       const hasUnpriced = window.GobbleCart.hasUnpricedItems();
       if (hasUnpriced) {
-        cartSummary.style.display = 'none';
-        cartUnpricedNote.style.display = 'block';
+        if (cartSummary) cartSummary.style.display = 'none';
+        if (cartUnpricedNote) cartUnpricedNote.style.display = 'block';
       } else {
         const gst = window.GobbleCart.gstBreakdown();
-        cartSummary.style.display = 'block';
-        cartUnpricedNote.style.display = 'none';
-        cartTaxableValue.textContent = '₹' + gst.taxableValue.toLocaleString('en-IN');
-        cartCgst.textContent = '₹' + gst.cgst.toLocaleString('en-IN');
-        cartSgst.textContent = '₹' + gst.sgst.toLocaleString('en-IN');
-        cartTotalAmount.textContent = '₹' + gst.total.toLocaleString('en-IN');
+        if (cartSummary) cartSummary.style.display = 'block';
+        if (cartUnpricedNote) cartUnpricedNote.style.display = 'none';
+        if (cartTaxableValue) cartTaxableValue.textContent = '₹' + gst.taxableValue.toLocaleString('en-IN');
+        if (cartCgst) cartCgst.textContent = '₹' + gst.cgst.toLocaleString('en-IN');
+        if (cartSgst) cartSgst.textContent = '₹' + gst.sgst.toLocaleString('en-IN');
+        if (cartTotalAmount) cartTotalAmount.textContent = '₹' + gst.total.toLocaleString('en-IN');
         // Free-shipping nudge — threshold baked on #cartDrawer (Console
         // store-config). Unset = hidden, never a guessed number.
         const shipThreshold = Number(document.getElementById('cartDrawer')?.dataset.shipThreshold || 0);
@@ -1251,13 +1253,15 @@ const ogImageIsCard = !ogImageProp;
          to the cart's first item; the embedded static 'cross-sells'
          collection stays as the fallback for an empty API answer.
          (2026-11-12, owner: "cart suggestions for the rest".) */
-      async function renderCrossSells(items) {
+      type CartSuggestion = { id: string; name: string; price: number; image_url: string };
+      type LiveRecommendation = { slug: string; name: string; price: number; discountPrice?: number | null; image?: string | null };
+      async function renderCrossSells(items: GobbleCartItem[]) {
         const wrap = document.getElementById('cartCrossSells');
         const row = document.getElementById('cartCrossSellsRow');
         if (!wrap || !row) return;
         if (!items.length) { wrap.style.display = 'none'; row.innerHTML = ''; return; }
-        let suggestions = [];
-        let live = [];
+        let suggestions: CartSuggestion[] = [];
+        let live: LiveRecommendation[] = [];
         if (items[0].id) {
           try {
             const res = await fetch('/api/recommendations?slug=' + encodeURIComponent(items[0].id));
@@ -1265,7 +1269,10 @@ const ogImageIsCard = !ogImageProp;
             if (Array.isArray(data && data.recommendations)) live = data.recommendations;
           } catch (e) { /* static fallback below */ }
         }
-        try { suggestions = JSON.parse(document.getElementById('crossSellData').textContent) || []; } catch {}
+        const crossSellData = document.getElementById('crossSellData');
+        if (crossSellData) {
+          try { suggestions = JSON.parse(crossSellData.textContent || '[]') || []; } catch {}
+        }
         const inCart = new Set(items.map((i) => i.id));
         if (live.length) {
           // Live recommendations win — shaped into the static list's fields

@@ -7,29 +7,30 @@
  */
 import ProductCard from './ProductCard.astro';
 import { fetchFromConsoleCollections } from '../lib/console-client';
+import type { Product, SiteSection } from '../lib/store-types';
 
-export type Section = { id: string; type: string; payload: Record<string, any>; visible: boolean };
+export type Section = SiteSection;
 
 interface Props {
   sections: Section[];
-  products: any[];
+  products: Product[];
 }
 
 const { sections, products } = Astro.props;
 
-const str = (p, k) => (typeof p[k] === 'string' ? p[k] : '');
-const list = (p) => (Array.isArray(p.items) ? p.items : []);
+const str = (p: Record<string, any>, k: string): string => (typeof p[k] === 'string' ? p[k] : '');
+const list = (p: Record<string, any>): any[] => (Array.isArray(p.items) ? p.items : []);
 
-const gridCache = new Map();
+const gridCache = new Map<string, Product[]>();
 for (const s of sections.filter((x) => x.type === 'collection_grid')) {
   const slug = str(s.payload, 'collectionSlug');
   const limit = Number(s.payload.limit) > 0 ? Number(s.payload.limit) : 6;
-  let cards = [];
+  let cards: Product[] = [];
   if (slug) {
     const remote = await fetchFromConsoleCollections().catch(() => null);
     const col = (remote?.collections ?? []).find((c) => c.slug === slug);
-    const byId = new Map(products.map((p) => [p.id, p]));
-    cards = col ? col.products.map((cp) => byId.get(cp.id) ?? byId.get(cp.slug)).filter(Boolean) : [];
+    const byId = new Map(products.map((p) => [p.id, p] as const));
+    cards = col ? col.products.map((cp) => byId.get(cp.id) ?? byId.get(cp.slug)).filter((p): p is Product => Boolean(p)) : [];
   } else {
     cards = products;
   }

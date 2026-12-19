@@ -1,6 +1,12 @@
 ﻿---
 import { formatPrice } from '../lib/fetchProducts.js';
 import GlutenFreeIcon from './GlutenFreeIcon.astro';
+import type { Product } from '../lib/store-types';
+
+interface Props {
+  product: Product;
+}
+
 const { product } = Astro.props;
 const dispatchLabel = product.fulfillment === 'weekly-batch' ? 'Batch: Ships Sat' : 'Next-Day Dispatch';
 ---
@@ -48,7 +54,7 @@ const dispatchLabel = product.fulfillment === 'weekly-batch' ? 'Batch: Ships Sat
       <div class="rating-row" aria-label={`Rated ${product.rating} out of 5`}>
         <span class="stars" style={`--fill: ${Math.round((product.rating / 5) * 100)}%`} aria-hidden="true">★★★★★</span>
         <span class="rating-num">{product.rating.toFixed(1)}</span>
-        {product.review_count > 0 && <span class="review-count">({product.review_count})</span>}
+        {(product.review_count ?? 0) > 0 && <span class="review-count">({product.review_count})</span>}
       </div>
     )}
     {product.net_weight && <p class="product-weight">{product.net_weight}</p>}
@@ -68,14 +74,16 @@ const dispatchLabel = product.fulfillment === 'weekly-batch' ? 'Batch: Ships Sat
   // (e.g. homepage best-sellers) add straight to cart instead, so the
   // button always does something rather than silently no-op.
   var base = (typeof window !== "undefined" && window.GOBBLE_WHATSAPP_HREF) || null;
-  function waOpen(text) { if (!base) return; window.open(base + '?text=' + encodeURIComponent(text), '_blank', 'noopener'); }
+  function waOpen(text: string) { if (!base) return; window.open(base + '?text=' + encodeURIComponent(text), '_blank', 'noopener'); }
 
   document.addEventListener('click', (e) => {
-    const btn = e.target.closest('.js-quick-view-btn');
+    const target = e.target;
+    if (!(target instanceof HTMLElement)) return;
+    const btn = target.closest<HTMLElement>('.js-quick-view-btn');
     if (!btn) return;
     if (document.getElementById('productModalBackdrop')) return; // category page handles this itself
 
-    const card = btn.closest('.js-product-card');
+    const card = btn.closest<HTMLElement>('.js-product-card');
     if (!card) return;
 
     if (!card.dataset.price) {
@@ -88,7 +96,7 @@ const dispatchLabel = product.fulfillment === 'weekly-batch' ? 'Batch: Ships Sat
     }
 
     if (!window.GobbleCart) return;
-    window.GobbleCart.add({ id: card.dataset.id, name: card.dataset.name, price: Number(card.dataset.price), qty: 1, image: card.dataset.image || '' });
+    window.GobbleCart.add({ id: card.dataset.id, name: card.dataset.name ?? '', price: Number(card.dataset.price), qty: 1, image: card.dataset.image || '' });
     const original = btn.textContent;
     btn.textContent = 'Added to Cart ✓';
     setTimeout(() => { btn.textContent = original; }, 1200);
@@ -106,12 +114,13 @@ const dispatchLabel = product.fulfillment === 'weekly-batch' ? 'Batch: Ships Sat
       return Array.isArray(raw) ? raw.filter((x) => typeof x === 'string') : [];
     } catch { return []; }
   };
-  const setLocalIds = (ids) => { try { localStorage.setItem(WISH_KEY, JSON.stringify(ids)); } catch {} };
+  const setLocalIds = (ids: string[]) => { try { localStorage.setItem(WISH_KEY, JSON.stringify(ids)); } catch {} };
 
   function paintHearts() {
     const ids = new Set(localIds());
     document.querySelectorAll('.wish-heart').forEach((h) => {
-      const on = ids.has(h.getAttribute('data-wish-slug'));
+      const slug = h.getAttribute('data-wish-slug');
+      const on = slug ? ids.has(slug) : false;
       h.setAttribute('aria-pressed', on ? 'true' : 'false');
       h.setAttribute('aria-label', on ? 'Remove from saved items' : 'Save for later');
     });
@@ -121,9 +130,9 @@ const dispatchLabel = product.fulfillment === 'weekly-batch' ? 'Batch: Ships Sat
   function hydrateHearts() {
     fetch('/api/account/wishlist')
       .then((r) => (r.status === 401 ? null : r.json()))
-      .then((data) => {
+      .then((data: { items?: Array<{ productSlug?: string }> } | null) => {
         if (!data) return;
-        const server = (data.items || []).map((i) => i.productSlug).filter(Boolean);
+        const server: string[] = (data.items || []).map((i) => i.productSlug).filter((s): s is string => Boolean(s));
         const merged = server.concat(localIds().filter((s) => !server.includes(s)));
         setLocalIds(merged);
         paintHearts();
@@ -140,7 +149,9 @@ const dispatchLabel = product.fulfillment === 'weekly-batch' ? 'Batch: Ships Sat
   }
 
   document.addEventListener('click', (e) => {
-    const heart = e.target.closest('.wish-heart');
+    const target = e.target;
+    if (!(target instanceof HTMLElement)) return;
+    const heart = target.closest<HTMLElement>('.wish-heart');
     if (!heart) return;
     e.preventDefault();
     e.stopPropagation();

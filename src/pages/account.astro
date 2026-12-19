@@ -506,7 +506,7 @@ const earnRules = [
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ name: name, phone: phone, birthday: document.getElementById('p-birthday')?.value || undefined, marketingConsent: document.getElementById('p-consent')?.checked === true }),
         })
-          .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+          .then(async function (r) { const d = await r.json(); return { ok: r.ok, d: d }; })
           .then(function (out) {
             msg.textContent = out.ok ? 'Saved ✓ — your details are up to date.' : (out.d.error || 'Could not save — please try again.');
             msg.style.display = 'inline';
@@ -565,7 +565,7 @@ const earnRules = [
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ code: pendingCode }),
-          }).then(function(r){ return r.json().then(function(d){ return { ok: r.ok, d: d }; }); }).then(function(out) {
+          }).then(async function(r){ const d = await r.json(); return { ok: r.ok, d: d }; }).then(function(out) {
             if (out.ok && (out.d.success || out.d.redemptionId)) {
               localStorage.removeItem('gbp:referralCode');
               var st = document.getElementById('ref-status');
@@ -591,7 +591,7 @@ const earnRules = [
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ email: email }),
-        }).then(function(r){ return r.json().then(function(d){ return { ok: r.ok, d: d }; }); }).then(function(out) {
+        }).then(async function(r){ const d = await r.json(); return { ok: r.ok, d: d }; }).then(function(out) {
           var msg = document.getElementById('pwd-msg');
           if (msg) { msg.textContent = out.ok ? 'Reset link sent to ' + email + ' — check your inbox.' : (out.d.error || 'Could not send.'); msg.style.display = 'block'; }
         }).catch(function(){});
@@ -664,7 +664,7 @@ const earnRules = [
             isDefault: false,
           }),
         })
-          .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+          .then(async function (r) { const d = await r.json(); return { ok: r.ok, d: d }; })
           .then(function (out) {
             if (msg) { msg.textContent = out.ok ? '✓ Address saved.' : (out.d.error || 'Could not save — please try again.'); msg.style.display = 'inline'; }
             if (out.ok) {
@@ -708,7 +708,6 @@ const earnRules = [
       }
 
       var base = (typeof window !== "undefined" && window.GOBBLE_WHATSAPP_HREF) || null;
-      function waOpen(text) { if (!base) return; window.open(base + '?text=' + encodeURIComponent(text), '_blank', 'noopener'); }
 
       function reorderText(o) {
         return 'Hi! I\'d like to reorder: ' + (orderTitle(o) || 'my previous order')
@@ -843,15 +842,16 @@ const earnRules = [
   // under /api/account/concierge*. Text only. The rating card appears
   // after the shopper ends a conversation — skippable, one per thread.
   (function () {
-    var root = document.getElementById('concierge-root');
+    const root = document.getElementById('concierge-root');
+    if (!root) return;
     var loadedOnce = false;
 
-    function esc(s) {
+    function esc(s: unknown) {
       var d = document.createElement('div');
       d.textContent = String(s == null ? '' : s);
       return d.innerHTML;
     }
-    function rel(iso) {
+    function rel(iso?: string) {
       if (!iso) return '';
       var m = Math.floor((Date.now() - new Date(iso).getTime()) / 60000);
       if (m < 1) return 'now';
@@ -861,13 +861,22 @@ const earnRules = [
       return Math.floor(h / 24) + 'd';
     }
 
-    async function api(path, opts) {
+    async function api(path: string, opts: RequestInit = {}) {
       var res = await fetch(path, Object.assign({ headers: { 'Content-Type': 'application/json' } }, opts || {}));
       var data = await res.json().catch(function () { return {}; });
       return { ok: res.ok, status: res.status, data: data };
     }
 
-    function messageRow(m) {
+    type ConciergeThread = { id: string; reference?: string; status?: string; lastMessageAt?: string };
+    type ConciergeMessage = { direction?: string; text?: string; authorName?: string; createdAt?: string };
+    type ConciergeData = {
+      thread?: ConciergeThread | null;
+      messages?: ConciergeMessage[];
+      viewing?: ConciergeThread | null;
+      threads?: ConciergeThread[];
+    };
+
+    function messageRow(m: ConciergeMessage) {
       var mine = m.direction === 'customer';
       return '<div style="display:flex;justify-content:' + (mine ? 'flex-end' : 'flex-start') + ';margin:0.4rem 0">'
         + '<div style="max-width:82%;padding:0.55rem 0.8rem;border-radius:10px;font-size:0.9rem;line-height:1.45;'
@@ -878,7 +887,7 @@ const earnRules = [
         + '</div></div>';
     }
 
-    function csatCard(threadId) {
+    function csatCard(threadId: string) {
       var card = document.createElement('div');
       card.id = 'gbp-csat';
       card.style.cssText = 'border:1px solid #e2dacd;border-radius:12px;padding:1rem;margin-bottom:1rem;background:#fff';
@@ -893,31 +902,33 @@ const earnRules = [
         + '<button type="button" id="gbp-csat-skip" style="background:none;border:none;color:#8a7f6e;text-decoration:underline;font-size:0.78rem;cursor:pointer">No thanks</button>'
         + '<span id="gbp-csat-msg" style="font-size:0.78rem;color:#6b6154"></span></div>';
       var rating = 0;
-      var stars = card.querySelectorAll('#gbp-csat-stars span');
+      var stars = card.querySelectorAll<HTMLElement>('#gbp-csat-stars span');
       stars.forEach(function (st) {
         st.addEventListener('click', function () {
           rating = Number(st.dataset.r);
           stars.forEach(function (x) { x.style.color = Number(x.dataset.r) <= rating ? '#c9a227' : '#d8d0c2'; });
         });
       });
-      card.querySelector('#gbp-csat-skip').addEventListener('click', function () { card.remove(); });
-      card.querySelector('#gbp-csat-send').addEventListener('click', async function () {
-        var msg = card.querySelector('#gbp-csat-msg');
-        var btn = card.querySelector('#gbp-csat-send');
+      card.querySelector<HTMLButtonElement>('#gbp-csat-skip')?.addEventListener('click', function () { card.remove(); });
+      card.querySelector<HTMLButtonElement>('#gbp-csat-send')?.addEventListener('click', async function () {
+        var msg = card.querySelector<HTMLElement>('#gbp-csat-msg');
+        var btn = card.querySelector<HTMLButtonElement>('#gbp-csat-send');
+        if (!msg || !btn) return;
         if (rating < 1) { msg.textContent = 'Pick a star rating first.'; return; }
         btn.disabled = true; btn.textContent = 'Sending…';
-        var out = await api('/api/account/concierge/csat', { method: 'POST', body: JSON.stringify({ threadId: threadId, rating: rating, comment: card.querySelector('#gbp-csat-comment').value.trim() }) });
+        var out = await api('/api/account/concierge/csat', { method: 'POST', body: JSON.stringify({ threadId: threadId, rating: rating, comment: card.querySelector<HTMLTextAreaElement>('#gbp-csat-comment')?.value.trim() ?? '' }) });
         btn.disabled = false; btn.textContent = 'Send';
         if (!out.ok) { msg.textContent = out.data.error || 'Could not send.'; return; }
         msg.textContent = 'Thank you — noted.';
-        card.querySelector('#gbp-csat-stars').remove();
-        card.querySelector('#gbp-csat-comment').remove();
+        card.querySelector('#gbp-csat-stars')?.remove();
+        card.querySelector('#gbp-csat-comment')?.remove();
         btn.remove();
       });
       return card;
     }
 
-    function render(data) {
+    function render(data: ConciergeData) {
+      if (!root) return;
       var open = data.thread;
       var messages = data.messages || [];
       var viewingClosed = data.viewing && (!open || data.viewing.id !== open.id);
@@ -929,7 +940,7 @@ const earnRules = [
         + '</div>';
       html += '<div id="gbp-chat-box" style="border:1px solid #e2dacd;border-radius:12px;background:#fff;padding:1rem;min-height:180px;max-height:420px;overflow-y:auto">';
       if (viewingClosed) {
-        html += '<p style="font-size:0.78rem;color:#8a7f6e;margin:0 0 0.5rem">Reading closed conversation ' + esc(data.viewing.reference) + ' — the composer belongs to a new one.</p>';
+        html += '<p style="font-size:0.78rem;color:#8a7f6e;margin:0 0 0.5rem">Reading closed conversation ' + esc(data.viewing?.reference) + ' — the composer belongs to a new one.</p>';
       }
       if (messages.length === 0) {
         html += '<p style="color:#8a7f6e;font-size:0.88rem;margin:1rem 0;text-align:center">Ask about platters, delivery, custom builds — a real person answers here.</p>';
@@ -965,9 +976,10 @@ const earnRules = [
 
       root.innerHTML = html;
 
-      var sendBtn = document.getElementById('gbp-send');
-      var msgEl = document.getElementById('gbp-msg');
+      var sendBtn = document.querySelector<HTMLButtonElement>('#gbp-send');
+      var msgEl = document.querySelector<HTMLTextAreaElement>('#gbp-msg');
       async function send() {
+        if (!sendBtn || !msgEl) return;
         var text = (msgEl.value || '').trim();
         if (!text) return;
         sendBtn.disabled = true; sendBtn.textContent = 'Sending…';
@@ -979,8 +991,8 @@ const earnRules = [
         }
         await load();
       }
-      sendBtn.addEventListener('click', send);
-      msgEl.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } });
+      sendBtn?.addEventListener('click', send);
+      msgEl?.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } });
 
       var endBtn = document.getElementById('gbp-end');
       if (endBtn) {
@@ -997,15 +1009,16 @@ const earnRules = [
         });
       }
 
-      root.querySelectorAll('button[data-thread]').forEach(function (b) {
+      root.querySelectorAll<HTMLButtonElement>('button[data-thread]').forEach(function (b) {
         b.addEventListener('click', async function () {
-          var out = await api('/api/account/concierge?thread=' + encodeURIComponent(b.dataset.thread));
+          var out = await api('/api/account/concierge?thread=' + encodeURIComponent(b.dataset.thread ?? ''));
           if (out.ok) render(out.data);
         });
       });
     }
 
     async function load() {
+      if (!root) return;
       root.innerHTML = '<p style="color:#8a7f6e;font-size:0.88rem">Loading…</p>';
       var out = await api('/api/account/concierge');
       if (!out.ok) {

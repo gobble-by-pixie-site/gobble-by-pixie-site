@@ -14,7 +14,6 @@ export const prerender = false;
 // identity itself). Deliberately noindex: utility page, not content.
 
 const customer = await getSessionCustomer(Astro.cookies);
-const prefillOrder = Astro.url.searchParams.get("order") ?? "";
 ---
 
 <BaseLayout title="Leave a review — Gobble by Pixie">
@@ -66,10 +65,10 @@ const prefillOrder = Astro.url.searchParams.get("order") ?? "";
       if (!wrap) return;
       const highlight = new URLSearchParams(window.location.search).get("order") ?? "";
 
-      function escapeHTML(s) {
+      function escapeHTML(s: unknown) {
         return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
       }
-      function escapeAttr(s) {
+      function escapeAttr(s: unknown) {
         return escapeHTML(s).replace(/'/g, "&#39;");
       }
 
@@ -77,7 +76,9 @@ const prefillOrder = Astro.url.searchParams.get("order") ?? "";
         const res = await fetch("/api/account/orders");
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || "Could not load orders.");
-        const orders = Array.isArray(data.orders) ? data.orders : [];
+        type ReviewOrderItem = { productId?: string; productName?: string; qty?: number; image?: string };
+        type ReviewOrder = { orderNumber: string; status: string; deliveredAt?: string | null; items?: ReviewOrderItem[] };
+        const orders: ReviewOrder[] = Array.isArray(data.orders) ? data.orders : [];
         if (orders.length === 0) {
           wrap.innerHTML =
             '<p style="color:#6b6154;font-size:0.9rem;text-align:center;border:1px solid #e2dacd;border-radius:12px;padding:2rem;background:#fff">No orders yet — once your first order is delivered, its platters will show up here for review.</p>';
@@ -92,7 +93,7 @@ const prefillOrder = Astro.url.searchParams.get("order") ?? "";
                   '<div style="border-top:1px solid #eee7dc;padding:1rem 0">' +
                   '<div style="display:flex;align-items:center;gap:0.75rem;margin-bottom:0.75rem">' +
                   (it.image ? '<img src="' + escapeAttr(it.image) + '" alt="" style="width:52px;height:52px;object-fit:cover;border-radius:8px" loading="lazy" />' : "") +
-                  '<span style="flex:1;font-size:0.92rem">' + escapeHTML(it.productName) + (it.qty > 1 ? " × " + it.qty : "") + "</span>" +
+                  '<span style="flex:1;font-size:0.92rem">' + escapeHTML(it.productName) + ((it.qty ?? 0) > 1 ? " × " + it.qty : "") + "</span>" +
                   "</div>" +
                   '<form id="' + formId + '" data-product="' + escapeAttr(it.productId ?? "") + '" style="display:flex;flex-direction:column;gap:0.6rem">' +
                   '<div class="rating-stars" style="display:flex;gap:0.25rem;font-size:1.4rem;color:#d8d0c2;cursor:pointer">' +
@@ -123,25 +124,26 @@ const prefillOrder = Astro.url.searchParams.get("order") ?? "";
           .join("");
 
         // Wire the inline forms: star select + submit per item.
-        wrap.querySelectorAll("form[data-product]").forEach(function (form) {
-          const starsBox = form.querySelector(".rating-stars");
+        wrap.querySelectorAll<HTMLFormElement>("form[data-product]").forEach(function (form) {
+          const starsBox = form.querySelector<HTMLElement>(".rating-stars");
+          if (!starsBox) return;
           let rating = 0;
-          starsBox.querySelectorAll("span[data-rating]").forEach(function (s) {
+          starsBox.querySelectorAll<HTMLElement>("span[data-rating]").forEach(function (s) {
             s.addEventListener("click", function () {
               rating = Number(s.dataset.rating);
-              starsBox.querySelectorAll("span").forEach(function (x) {
+              starsBox.querySelectorAll<HTMLElement>("span").forEach(function (x) {
                 x.style.color = Number(x.dataset.rating) <= rating ? "#c9a227" : "#d8d0c2";
               });
             });
           });
           form.addEventListener("submit", async function (e) {
             e.preventDefault();
-            const msg = form.querySelector(".rv-msg");
-            const ta = form.querySelector("textarea");
-            const btn = form.querySelector('button[type="submit"]');
-            function say(t) { if (msg) msg.textContent = t; }
+            const msg = form.querySelector<HTMLElement>(".rv-msg");
+            const ta = form.querySelector<HTMLTextAreaElement>("textarea");
+            const btn = form.querySelector<HTMLButtonElement>('button[type="submit"]');
+            function say(t: string) { if (msg) msg.textContent = t; }
             if (rating < 1) { say("Pick a star rating first."); return; }
-            const body = (ta.value || "").trim();
+            const body = (ta?.value || "").trim();
             if (body.length < 20) { say("At least 20 characters, please."); return; }
             if (btn) { btn.disabled = true; btn.textContent = "Submitting…"; }
             try {
@@ -153,9 +155,9 @@ const prefillOrder = Astro.url.searchParams.get("order") ?? "";
               const d = await r.json().catch(function () { return {}; });
               if (!r.ok) { say(d.error || "Could not submit — try again."); return; }
               say("Thank you — it will appear once approved.");
-              ta.value = "";
+              if (ta) ta.value = "";
               rating = 0;
-              starsBox.querySelectorAll("span").forEach(function (x) { x.style.color = "#d8d0c2"; });
+              starsBox.querySelectorAll<HTMLElement>("span").forEach(function (x) { x.style.color = "#d8d0c2"; });
             } catch (err) {
               say("Could not submit right now — try again in a moment.");
             } finally {

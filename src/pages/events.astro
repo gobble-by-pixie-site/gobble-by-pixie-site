@@ -6,7 +6,7 @@ import { getStoreConfig } from '../lib/store-config.js';
 const events = await fetchEvents();
 const { whatsappHref: WA } = await getStoreConfig();
 
-function formatEventDate(dateStr) {
+function formatEventDate(dateStr: string) {
   const d = new Date(dateStr);
   if (isNaN(d.getTime())) return dateStr; // free-text fallback, e.g. "Diwali 2026"
   return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' });

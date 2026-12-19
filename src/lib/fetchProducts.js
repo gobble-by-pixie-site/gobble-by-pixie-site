@@ -133,6 +133,9 @@ function parseCSV(csvText) { /* unchanged */
   }).filter(p => p.id && p.name);
 }
 
+/**
+ * @returns {Promise<import('./store-types').Product[]>}
+ */
 export async function fetchProducts() {
   // Primary: Console. Fallback: original Sheet CSV (pre-cutover parity).
   const viaConsole = await fetchFromConsoleProducts();
@@ -156,10 +159,18 @@ export async function fetchProducts() {
   }
 }
 
+/**
+ * @param {import('./store-types').Product[]} products
+ * @returns {string[]}
+ */
 export function getCategories(products) {
   return [...new Set(products.map(p => p.category))];
 }
 
+/**
+ * @param {number | null | undefined} amount
+ * @returns {string}
+ */
 export function formatPrice(amount) {
   if (amount === null || amount === undefined || amount === 0) return 'Price on request';
   return new Intl.NumberFormat('en-IN', {
@@ -171,6 +182,10 @@ export function slugify(text) {
   return text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)+/g, '');
 }
 
+/**
+ * @param {string} slug
+ * @returns {Promise<import('./store-types').Product | null>}
+ */
 export async function fetchProductBySlug(slug) {
   // One cached list fetch instead of a per-slug call: each distinct slug
   // re-ran the Console function once per TTL hour (x 37 products), keeping

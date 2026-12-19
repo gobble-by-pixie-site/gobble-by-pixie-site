@@ -16,7 +16,12 @@
  */
 import { convertImageUrl } from './fetchProducts.js';
 
-const FALLBACK_EVENTS = [];
+/**
+ * @typedef {{ id: string; title: string; date: string; description: string;
+ *   image: string; images: string[]; published: boolean }} StoreEvent
+ */
+
+const FALLBACK_EVENTS = /** @type {StoreEvent[]} */ ([]);
 
 function parseCSV(csvText) {
   const lines = csvText.trim().split('\n');
@@ -55,6 +60,9 @@ function parseCSV(csvText) {
   }).filter((e) => e.id && e.title && e.published);
 }
 
+/**
+ * @returns {Promise<StoreEvent[]>}
+ */
 export async function fetchEvents() {
   const csvUrl = (await import('./env')).getEnv().GOOGLE_EVENTS_CSV_URL;
 

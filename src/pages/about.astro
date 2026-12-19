@@ -2,6 +2,7 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { fetchSiteContent } from '../lib/fetchSiteContent.js';
 import { fetchFromConsole } from '../lib/console-client';
+import type { ConsoleAboutContent } from '../lib/console-client';
 
 const content = await fetchSiteContent();
 
@@ -9,7 +10,7 @@ const content = await fetchSiteContent();
 // Falls back to the hand-written page copy for any missing field / failed
 // fetch, so a blank Console row renders exactly what shipped before wiring.
 // (Build-time fetch — this is a static site; saved edits appear on rebuild.)
-const savedAbout = await fetchFromConsole('/api/public/site-content/about').catch(() => null);
+const savedAbout = await fetchFromConsole<ConsoleAboutContent>('/api/public/site-content/about').catch(() => null);
 const aboutCopy = {
   eyebrow: savedAbout?.eyebrow || 'The Artisanal Philosophy',
   heading: savedAbout?.heading || '',

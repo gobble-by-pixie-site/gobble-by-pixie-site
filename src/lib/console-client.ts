@@ -7,6 +7,7 @@
  * data for a full minute.
  */
 import { consoleUrl, consoleKey } from "./env";
+import type { SiteSection } from "./store-types";
 
 const CACHE_MS = 60_000;
 const cache = new Map<string, { at: number; data: unknown }>();
@@ -37,10 +38,33 @@ export async function fetchFromConsole<T>(path: string): Promise<T | null> {
   }
 }
 
+/** One collection as `/api/public/collections` returns it. */
+export type ConsoleCollection = {
+  id?: string;
+  slug: string;
+  name?: string;
+  products: Array<{
+    id: string;
+    slug: string;
+    name?: string;
+    price?: number | null;
+    discountPrice?: number | null;
+    image?: string | null;
+  }>;
+};
+
 /** Legacy alias used by BaseLayout/menu pages. */
 export function fetchFromConsoleCollections() {
-  return fetchFromConsole<{ collections: unknown[] }>("/api/public/collections");
+  return fetchFromConsole<{ collections: ConsoleCollection[] }>("/api/public/collections");
 }
+
+/** Owner-editable About page copy (Console → Settings → Content → About). */
+export type ConsoleAboutContent = {
+  eyebrow?: string;
+  heading?: string;
+  storyParagraphs?: string[];
+  values?: Array<{ title: string; description: string }>;
+};
 
 /** Analytics IDs + logo (per-tenant, set in Console → Business). */
 export function fetchStoreConfig() {
@@ -72,8 +96,8 @@ export function fetchStoreConfig() {
  * helper did not, which is why Gobble's preview silently omitted hidden and
  * scheduled sections while its page comment claimed it showed them.
  */
-export async function fetchSiteSections(opts?: { all?: boolean }): Promise<unknown[]> {
-  const data = await fetchFromConsole<{ sections?: unknown[] }>(
+export async function fetchSiteSections(opts?: { all?: boolean }): Promise<SiteSection[]> {
+  const data = await fetchFromConsole<{ sections?: SiteSection[] }>(
     `/api/public/site-sections${opts?.all ? "?all=1" : ""}`
   );
   return data?.sections ?? [];

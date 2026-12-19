@@ -65,9 +65,9 @@ const SITE = 'https://gobblebypixie.com';
 
         <div class="product-info">
           <p class="eyebrow">{product.category}</p>
-          <h1 data-lp="name" data-lp-slug={product.slug}>{product.name}</h1>
+          <h1 data-lp="name" data-lp-slug={product.id}>{product.name}</h1>
 
-          <p class="price" data-lp="price" data-lp-slug={product.slug}>
+          <p class="price" data-lp="price" data-lp-slug={product.id}>
             {formatPrice(product.price)}
           </p>
 
@@ -76,7 +76,7 @@ const SITE = 'https://gobblebypixie.com';
           )}
 
           {product.description && (
-            <p class="description" data-lp="description" data-lp-slug={product.slug}>
+            <p class="description" data-lp="description" data-lp-slug={product.id}>
               {product.description}
             </p>
           )}
@@ -163,18 +163,18 @@ const SITE = 'https://gobblebypixie.com';
       window.addEventListener("message", function (e) {
         var d = e.data || {};
         if (d.type !== "lc-product-preview" || !d.patch || !d.slug) return;
-        document.querySelectorAll("[data-lp]").forEach(function (el) {
-          var lpEl = el;
+        document.querySelectorAll<HTMLElement>("[data-lp]").forEach(function (el) {
           if (el.getAttribute("data-lp-slug") && d.slug && el.getAttribute("data-lp-slug") !== d.slug) return;
           var k = el.getAttribute("data-lp");
+          if (!k) return;
           var v = d.patch[k];
           if (v === undefined || v === null) return;
           if (k === "image") {
-            if (el.tagName === "IMG") lpEl.src = v;
-            else lpEl.style.backgroundImage = "url('" + v + "')";
+            if (el instanceof HTMLImageElement) el.src = v;
+            else el.style.backgroundImage = "url('" + v + "')";
             return;
           }
-          lpEl.textContent = el.getAttribute("data-lp-fmt") === "inr" ? "\u20B9" + Number(v).toLocaleString("en-IN") : String(v);
+          el.textContent = el.getAttribute("data-lp-fmt") === "inr" ? "\u20B9" + Number(v).toLocaleString("en-IN") : String(v);
         });
       });
       parent.postMessage({ type: "lc-preview-ready", slug: slug }, "*");
@@ -190,19 +190,19 @@ const SITE = 'https://gobblebypixie.com';
     (function () {
       var form = document.querySelector(".notify-form");
       if (!form) return;
-      var msg = document.getElementById("nf-msg");
-      var btn = document.getElementById("nf-submit");
+      var msg = document.querySelector<HTMLElement>("#nf-msg");
+      var btn = document.querySelector<HTMLButtonElement>("#nf-submit");
       var productId = form.getAttribute("data-product-id");
       form.addEventListener("click", async function (e) {
         var t = e.target;
-        if (!t || t.id !== "nf-submit") return;
-        var email = (document.getElementById("nf-email")?.value || "").trim();
-        var rawPhone = (document.getElementById("nf-phone")?.value || "").trim();
+        if (!(t instanceof HTMLElement) || t.id !== "nf-submit") return;
+        var email = (document.querySelector<HTMLInputElement>("#nf-email")?.value || "").trim();
+        var rawPhone = (document.querySelector<HTMLInputElement>("#nf-phone")?.value || "").trim();
         var phone = "";
         if (rawPhone.charAt(0) === "+") {
           phone = rawPhone.replace(/\s+/g, "");
         } else {
-          var dial = (document.getElementById("nf-dial")?.value || "91").replace(/^\+/, "");
+          var dial = (document.querySelector<HTMLSelectElement>("#nf-dial")?.value || "91").replace(/^\+/, "");
           var dg = rawPhone.replace(/\D/g, "").replace(/^0+/, "");
           phone = dg ? "+" + dial + dg : "";
         }
@@ -226,8 +226,8 @@ const SITE = 'https://gobblebypixie.com';
             msg.style.display = "block";
             msg.style.color = "var(--gold)";
           }
-          var ei = document.getElementById("nf-email"); if (ei) ei.value = "";
-          var pi = document.getElementById("nf-phone"); if (pi) pi.value = "";
+          var ei = document.querySelector<HTMLInputElement>("#nf-email"); if (ei) ei.value = "";
+          var pi = document.querySelector<HTMLInputElement>("#nf-phone"); if (pi) pi.value = "";
         } catch (err) {
           if (msg) { msg.textContent = err instanceof Error ? err.message : "Could not save your request."; msg.style.display = "block"; msg.style.color = "var(--text-clay, #a33)"; }
         } finally {
