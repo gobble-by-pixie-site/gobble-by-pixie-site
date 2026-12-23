@@ -7,8 +7,8 @@ export const prerender = false;
 /**
  * Thin proxy to Console POST /api/public/coupons/validate. The drawer never
  * holds the storefront key, so all verdicts go through here — including the
- * `kind: "credit"` answer the credit box needs to tell a promo code from
- * store credit before the order is ever submitted.
+ * The response shape mirrors Console validate; store credit is retired
+ * (2026-12-23), so promo codes are the only kind left.
  */
 export const POST: APIRoute = async ({ request, cookies }) => {
   const body = await request.json().catch(() => null);

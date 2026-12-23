@@ -117,17 +117,6 @@ export function getLoyalty(sessionToken: string) {
   );
 }
 
-/**
- * Unused store-credit codes of the signed-in shopper (A33: the drawer chip
- * must say what is LEFT and when it DIES). Console answers
- * `{ credits: [{ code, balance, expiresAt, source }] }`.
- */
-export function getCredits(sessionToken: string) {
-  return callConsole<{ credits?: Array<{ code?: string; balance?: number; expiresAt?: string | null; source?: string | null }> }>(
-    "/api/public/customers/me/credits",
-    { method: "GET", sessionToken },
-  );
-}
 
 // ── Nanoliss-parity account surfaces (2026-11-10) ───────────────────────────
 
