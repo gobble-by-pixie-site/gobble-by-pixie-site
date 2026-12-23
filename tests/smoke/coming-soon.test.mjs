@@ -19,6 +19,7 @@ test("coming-soon page is standalone, branded and noindex", () => {
   assert.ok(page.includes("/Logos/gobble-logo-tm-black.png"), "Gobble logo");
   assert.ok(page.includes("Coming Soon"), "headline");
   assert.ok(page.includes("https://www.instagram.com/gobblebypixie/"), "Instagram link");
+  assert.match(page, /<svg[^>]*class="soon-icon"/, "Instagram logo glyph next to the link");
   assert.match(page, /import\s+\{\s*getStoreConfig\s*\}\s+from\s+['"]\.\.\/lib\/store-config\.js['"]/);
   assert.match(page, /\{whatsappHref &&/, "WhatsApp link hides when unset (never a guessed number)");
 });
