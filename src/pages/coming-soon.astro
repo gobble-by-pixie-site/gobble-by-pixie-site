@@ -1,0 +1,80 @@
+---
+// Standalone on purpose: no shared site layout here. That layout fetches
+// the whole catalog for the nav, and this page must render even when
+// Console is down.
+import '../styles/global.css';
+import { getStoreConfig } from '../lib/store-config.js';
+
+// WhatsApp is Business-only with no fallback (A18): unset = link hidden.
+const { whatsappHref } = await getStoreConfig();
+const INSTAGRAM_URL = 'https://www.instagram.com/gobblebypixie/';
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Coming Soon — Gobble by Pixie</title>
+    <meta name="description" content="Gobble by Pixie is getting ready. Coming soon." />
+  </head>
+  <body>
+    <main class="soon">
+      <img class="soon-logo" src="/Logos/gobble-logo-tm-black.png" alt="Gobble by Pixie" />
+      <h1 class="soon-title">Coming Soon</h1>
+      <p class="soon-line">Something delicious is on its way.</p>
+      <nav class="soon-links" aria-label="Contact">
+        <a href={INSTAGRAM_URL} target="_blank" rel="noopener">@gobblebypixie</a>
+        {whatsappHref && (
+          <a href={whatsappHref} target="_blank" rel="noopener">WhatsApp</a>
+        )}
+      </nav>
+    </main>
+  </body>
+</html>
+
+<style>
+  .soon {
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1.25rem;
+    padding: 2rem 1.5rem;
+    text-align: center;
+  }
+  .soon-logo {
+    width: min(280px, 80vw);
+    height: auto;
+  }
+  .soon-title {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: clamp(2rem, 6vw, 3.25rem);
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .soon-line {
+    margin: 0;
+    color: var(--text-espresso-soft);
+    font-size: 1.05rem;
+  }
+  .soon-links {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.75rem 1.75rem;
+    margin-top: 0.5rem;
+  }
+  .soon-links a {
+    color: var(--rose-deep);
+    text-decoration: none;
+    border-bottom: 1px solid var(--border-strong);
+    padding-bottom: 0.15rem;
+  }
+  .soon-links a:hover {
+    color: var(--accent-berry-deep);
+  }
+</style>
