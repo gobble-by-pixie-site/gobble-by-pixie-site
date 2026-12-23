@@ -1,5 +1,5 @@
 import type { APIContext, MiddlewareNext } from "astro";
-import { captureRuntimeEnv } from "./lib/env";
+import { captureRuntimeEnv, getEnv } from "./lib/env";
 
 /**
  * Captures the Cloudflare Worker's runtime env on the first request of
@@ -57,6 +57,28 @@ const isCacheablePath = (pathname: string): boolean => {
   return true;
 };
 
+// ── Coming-soon gate (2026-12-24) ─────────────────────────────────────
+// Reversible launch hold: with COMING_SOON=1 in the Pages environment,
+// public HTML navigations render the Coming Soon page. Presentation only
+// - Console keeps serving content, and *.pages.dev stays fully browsable
+// for the owner's preview. Reversal: unset the env var and redeploy (the
+// recipe lives in CLAUDE.md and README.md).
+const comingSoonEnabled = (): boolean => {
+  const flag = (getEnv().COMING_SOON ?? "").trim().toLowerCase();
+  return flag === "1" || flag === "true";
+};
+
+const redirectTo = (location: string): Response =>
+  new Response(null, {
+    status: 302,
+    headers: {
+      Location: location,
+      // Never edge-cache the redirect: turning the gate off must apply
+      // immediately, not after the zone Cache Rule's 300s TTL.
+      "Cache-Control": "no-store",
+    },
+  });
+
 // RFC 9116 security.txt (estate hardening F, 2026-11-22). The Pages asset
 // layer does not serve dot-directories under the advanced-mode worker
 // (regular public files fall back fine; /.well-known/* 404s), so the exact
@@ -74,6 +96,21 @@ export const onRequest = async (context: APIContext, next: MiddlewareNext) => {
         "Cache-Control": "public, max-age=86400, s-maxage=86400",
       },
     });
+  }
+
+  // Coming-soon gate: presentation only. Console keeps serving content and
+  // *.pages.dev stays fully browsable for the owner's preview.
+  const gateOn = comingSoonEnabled();
+  if (!gateOn && context.url.pathname === "/coming-soon") {
+    return redirectTo("/");
+  }
+  if (
+    gateOn &&
+    !context.url.hostname.endsWith(".pages.dev") &&
+    context.url.pathname !== "/coming-soon" &&
+    (context.request.headers.get("accept") ?? "").includes("text/html")
+  ) {
+    return redirectTo("/coming-soon");
   }
 
   const upstream = await next();
