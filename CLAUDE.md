@@ -655,3 +655,23 @@ scrolls (480/303/204px visible of 1555+px); actions sticky and Checkout
 inside the viewport at top, MID and bottom scroll positions; offers not a
 scroller; chip + hint as above. 47/47 smoke tests, `astro build` clean.
 
+## 2026-12-24 - Coming-soon gate (temporary launch hold, reversible)
+
+The store is not ready to be public, so the public domain serves a Coming Soon page. `COMING_SOON=1` (Pages env var) turns the gate on; unset = off (the default). It is presentation only: Console stays the source of truth and Pixie keeps editing content in the background - nothing is lost or blocked.
+
+- `src/pages/coming-soon.astro` is standalone on purpose: it imports `global.css` and `getStoreConfig()` only - not the site layout - so it renders even when Console is down. It shows the logo, "Coming Soon", Instagram and WhatsApp (WhatsApp hidden when Console has no Business number - the A18 rule).
+- `src/middleware.ts` redirects to `/coming-soon` only when ALL hold: the flag is on, the host is NOT `*.pages.dev`, the path is not `/coming-soon` (no loop), and the request `Accept` includes `text/html` (so the logo/CSS/_astro assets keep loading and non-HTML endpoints - purge webhook, CSP reports - keep answering). `/.well-known/security.txt` is answered before the gate.
+- The redirect is `Cache-Control: no-store` on purpose: the zone Cache Rule would otherwise serve a cached 302 for up to 300s after the flag is turned off.
+- The full storefront stays browsable at `gobble-by-pixie-site.pages.dev` for preview, and Console editing works throughout (the visual-editor iframe shows Coming Soon while gated; the edit forms do not).
+- This is a SOFT gate, not access control: non-HTML clients (curl, API calls) are not redirected.
+- Guard: `tests/smoke/coming-soon.test.mjs` (registered in `npm test`).
+
+### How to REVERSE it
+
+1. Cloudflare Pages dashboard -> project `gobble-by-pixie-site` -> Settings -> Environment variables: delete `COMING_SOON`.
+2. Redeploy (env changes only apply to a NEW deployment; any push to `main` or "Retry deployment" works).
+
+No code change is needed - `/` serves the storefront again immediately (the 302 was never cached).
+
+To remove the feature entirely: delete the gate block + the `comingSoonEnabled`/`redirectTo` helpers in `src/middleware.ts`, `src/pages/coming-soon.astro`, `tests/smoke/coming-soon.test.mjs` and its line in `package.json`'s test script, and the docs sections about it.
+

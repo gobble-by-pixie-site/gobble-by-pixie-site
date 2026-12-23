@@ -183,3 +183,7 @@ check the full code". Gobble has no `/api/account/credits` hint in the drawer,
 so the nanoliss hint/amount-reveal half is NOT applicable and was not added.
 Browser-verified at 390x844, 320x568, 390x667 (Edge); guard:
 `tests/smoke/store-credit-drawer.test.mjs`. Details in `CLAUDE.md`.
+
+## 2026-12-24 - Coming-soon gate (temporary)
+
+`COMING_SOON=1` in the Pages env serves `/coming-soon` (logo, Coming Soon, Instagram, WhatsApp) for HTML navigations on every host except `*.pages.dev`; assets, API routes and `/.well-known/security.txt` are untouched. Console editing continues in the background; the full site stays previewable at `gobble-by-pixie-site.pages.dev`. **Reversal: unset `COMING_SOON` in the Pages dashboard and redeploy - no code change.** Details and full removal steps in `CLAUDE.md`.

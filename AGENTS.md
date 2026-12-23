@@ -123,3 +123,9 @@ appear). Guard: `tests/smoke/store-credit-drawer.test.mjs` (registered in
 7.x major, no config changes). `npm test` 47/47 pass and `npm run build`
 (astro build + the hover-CSS gate) is green on 7.5.0.
 
+## 2026-12-24 - Coming-soon gate
+
+`COMING_SOON=1` (Pages env) hides the public storefront behind
+`/coming-soon`; `*.pages.dev` stays open for preview. Unset it and redeploy
+to launch. Full recipe: `CLAUDE.md` section "How to REVERSE it".
+
