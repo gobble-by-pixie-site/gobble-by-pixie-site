@@ -28,8 +28,9 @@ test("middleware gates public HTML navigations only, never pages.dev or security
   assert.match(mw, /import \{ captureRuntimeEnv, getEnv \} from "\.\/lib\/env"/);
   assert.match(mw, /COMING_SOON/, "flag name");
   assert.match(mw, /=== "1" \|\| flag === "true"/, "accepts 1/true");
-  assert.match(mw, /\.endsWith\("\.pages\.dev"\)/, "pages.dev preview is never gated");
-  assert.match(mw, /\.includes\("text\/html"\)/, "HTML navigations only - assets keep loading");
+  assert.match(mw, /!\s*context\.url\.hostname\.endsWith\("\.pages\.dev"\)/, "pages.dev preview is never gated");
+  // Line-anchored so a leading `!` (or any other inversion) breaks the match.
+  assert.match(mw, /^\s+\(context\.request\.headers\.get\("accept"\) \?\? ""\)\.includes\("text\/html"\)$/m, "HTML navigations only - assets keep loading");
   assert.match(mw, /redirectTo\("\/coming-soon"\)/, "redirects to the page");
   assert.match(mw, /pathname !== "\/coming-soon"/, "the page itself is never redirected (no loop)");
   assert.match(mw, /"Cache-Control": "no-store"/, "redirect must never be edge-cached");
