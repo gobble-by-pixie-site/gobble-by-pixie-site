@@ -191,18 +191,6 @@ const earnRules = [
             ))}
           </div>
 
-          <!-- Redeem — points → store credit (Console mints the coupon; the
-              shopper applies it in the checkout credit box at the cart). -->
-          <div id="redeem-slot" style="margin-top:1.2rem;border:1px solid var(--border-hairline);background:var(--bg-parchment-alt);padding:1.2rem;">
-            <p style="margin:0 0 0.6rem;font-size:0.72rem;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:var(--text-muted);">Redeem points for store credit</p>
-            <div style="display:flex;flex-wrap:wrap;gap:0.5rem;align-items:stretch;">
-              <input id="redeem-amount" type="number" min="1" step="1" placeholder="₹ of credit" class="text-field" style="width:8rem;" />
-              <button id="redeem-btn" class="btn btn-outline" type="button">Redeem</button>
-              <button id="redeem-all" type="button" style="background:none;border:none;cursor:pointer;font-size:0.72rem;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:var(--text-muted);">Redeem all</button>
-            </div>
-            <div id="redeem-result" style="display:none;margin-top:0.8rem;font-size:0.85rem;color:var(--text-espresso-soft);"></div>
-            <p id="redeem-error" style="display:none;margin:0.5rem 0 0;font-size:0.8rem;color:var(--accent-berry-deep);"></p>
-          </div>
 
           <!-- Recent activity — the points ledger (last 10). -->
           <div id="loyalty-transactions" style="display:none;margin-top:1.2rem;">
@@ -515,32 +503,6 @@ const earnRules = [
           .catch(function () { msg.textContent = 'Could not reach the store — check your connection.'; msg.style.display = 'inline'; });
       });
 
-      // ── Redeem points → store credit ──
-      async function redeem(all) {
-        var amountEl = document.getElementById('redeem-amount');
-        var result = document.getElementById('redeem-result');
-        var error = document.getElementById('redeem-error');
-        result.style.display = 'none'; error.style.display = 'none';
-        try {
-          var res = await fetch('/api/account/loyalty/redeem', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(all ? {} : { amount: amountEl ? amountEl.value : '' }),
-          });
-          var data = await res.json().catch(function(){ return {}; });
-          if (!res.ok) throw new Error(data.error || 'Could not redeem right now.');
-          if (amountEl) amountEl.value = '';
-          result.innerHTML = 'Store credit <strong style="color:var(--text-espresso)">₹' + Number(data.amount).toLocaleString('en-IN') + '</strong> is ready — your code: <code style="background:var(--bg-parchment-alt);padding:0.15rem 0.5rem;">' + String(data.code || '').replace(/[<>"']/g, '') + '</code> · ' + Number(data.remainingPoints || 0).toLocaleString('en-IN') + ' points left. Paste it in the credit box at checkout.';
-          result.style.display = 'block';
-          var pe = document.getElementById('points-display'); if (pe) pe.textContent = Number(data.remainingPoints || 0).toLocaleString('en-IN');
-          var re = document.getElementById('r-points'); if (re) re.textContent = Number(data.remainingPoints || 0).toLocaleString('en-IN');
-        } catch (err) {
-          error.textContent = err instanceof Error ? err.message : 'Could not redeem right now.';
-          error.style.display = 'block';
-        }
-      }
-      document.getElementById('redeem-btn')?.addEventListener('click', function(){ redeem(false); });
-      document.getElementById('redeem-all')?.addEventListener('click', function(){ redeem(true); });
 
       // ── Referral: stats + share + redemption loop (nanoliss lifecycle) ──
       fetch('/api/account/referral').then(function(r){ return r.ok ? r.json() : null; }).then(function(j) {

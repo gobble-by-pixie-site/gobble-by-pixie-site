@@ -228,7 +228,6 @@ const ogImageIsCard = !ogImageProp;
           <div class="cart-summary-row"><span>Taxable Value</span><span id="cartTaxableValue">₹0</span></div>
           <div class="cart-summary-row"><span>CGST (2.5%)</span><span id="cartCgst">₹0</span></div>
           <div class="cart-summary-row"><span>SGST (2.5%)</span><span id="cartSgst">₹0</span></div>
-          <div class="cart-summary-row cart-summary-credit" id="cartCreditRow" style="display:none;"><span id="cartCreditLabel">Store credit</span><span id="cartCreditAmountLine">−₹0</span></div>
           <div class="cart-summary-row cart-summary-credit" id="cartPointsRow" style="display:none;"><span>Loyalty points</span><span id="cartPointsAmountLine">−₹0</span></div>
           <div class="cart-summary-row cart-summary-total"><span>Total (incl. GST)</span><span id="cartTotalAmount">₹0</span></div>
         </div>
@@ -269,20 +268,6 @@ const ogImageIsCard = !ogImageProp;
                 </div>
                 <p id="codPointsMsg" class="cod-error" style="display:none;"></p>
               </div>
-              <div style="display:flex;gap:0.5rem;">
-                <input id="codCredit" class="cod-input" type="text" placeholder="Store credit code (optional)" autocomplete="off" style="flex:1;min-width:0;" />
-                <input id="codCreditAmount" class="cod-input" type="number" min="1" step="1" placeholder="₹ amount" aria-label="How much store credit to use" style="width:6.5rem;flex-shrink:0;" />
-              </div>
-              <p class="cod-form-hint">Store credit applies alongside a coupon, never instead of it. Leave the amount blank for the full balance.</p>
-              {/* Unapplied-credit hint (A33): filled from /api/account/credits,
-                  one code offered at a time, the rest listed so they are never
-                  invisible. Display only - it just fills the boxes above. */}
-              <div id="codCreditHint" class="cod-credit-hint" style="display:none;">
-                <span id="codCreditHintText"></span>
-                <button type="button" id="codCreditHintApply" class="cod-offer-apply">Apply</button>
-              </div>
-              <p id="codCreditHintMore" class="cod-credit-hint-more" style="display:none;"></p>
-              <p id="codCreditMsg" class="cod-error" style="display:none;"></p>
               {/* Order-level note. For a cheese and char-grill store this is the field
                    that matters most: an allergy or a "no nut cross-contact" request
                    is a safety instruction, not a preference, and it has to reach the
@@ -839,15 +824,6 @@ const ogImageIsCard = !ogImageProp;
     .cod-offer-code { font-weight: 700; font-size: 0.85rem; color: var(--text-espresso); }
     .cod-offer-desc { font-size: 0.78rem; color: var(--text-espresso-soft); }
     .cod-offer-apply { font-size: 0.78rem; font-weight: 700; color: var(--accent-gold-deep); background: none; border: none; cursor: pointer; padding: 0.2rem 0; }
-    /* Unapplied-credit hint (A33): offers ONE code - soonest expiry, then the
-       largest - and lists the rest, so other credits are never invisible. */
-    .cod-credit-hint {
-      display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;
-      margin: 0 0 0.4rem; padding: 0.45rem 0.6rem; background: var(--bg-parchment-alt);
-      border: 1px solid var(--border-hairline); border-radius: var(--radius-sm);
-      font-size: 0.78rem; color: var(--text-espresso-soft);
-    }
-    .cod-credit-hint-more { font-size: 0.74rem; color: var(--text-muted); margin: 0 0 0.5rem; }
     /* Amount fields: no native spinners (owner, 2026-12-12 — stray arrows
        change amounts). Numeric keyboards come from inputmode. */
     input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
@@ -1389,11 +1365,11 @@ if (window.GobbleCart) {
       cartCodBtn.textContent = open ? 'Pay on Delivery 💵' : 'Hide delivery details';
       if (codError) codError.style.display = 'none';
       if (codSuccess) codSuccess.style.display = 'none';
-      // Offers and credits depend on the live cart/account — refresh each
+      // Offers depend on the live cart/account - refresh each
       // time the form opens.
       if (!open) {
         refreshCodOffers();
-        loadStoreCredits(); loadLoyaltyPoints();
+        loadLoyaltyPoints();
         // The form lives in the footer's own scroll container (it is taller
         // than the drawer). Bring its top field into view on open, or on a
         // short screen the customer sees the summary and a dead scroll.
@@ -1420,12 +1396,6 @@ if (window.GobbleCart) {
         state: val('codState'),
       };
       const couponCode = val('codCoupon') || undefined;
-      // Store credit rides alongside the coupon — Console owns the balance,
-      // validates it as credit, and sums it into the discount. Re-validated
-      // server-side at submit, so the preview above can never charge wrong.
-      const creditCode = val('codCredit').toUpperCase() || undefined;
-      const creditRaw = val('codCreditAmount');
-      const creditAmount = creditRaw === '' ? undefined : Number(creditRaw);
       if (codSubmit) { codSubmit.disabled = true; codSubmit.textContent = 'Placing order…'; }
       try {
         const res = await fetch('/api/checkout/cod', {
@@ -1444,8 +1414,6 @@ if (window.GobbleCart) {
             customer,
             customerNote: val('codNote') || undefined,
             couponCode,
-            creditCode,
-            creditAmount,
             pointsAmount: appliedPoints > 0 ? Math.floor(Math.min(appliedPoints, cartPreviewTotal() * 0.5)) : undefined,
           }),
         });
@@ -1471,243 +1439,6 @@ if (window.GobbleCart) {
       }
     });
 
-    // ── Store credit preview + live offers ──
-    // The credit box is validated live (debounced) so a promo code typed
-    // here says "That is a promo code, not store credit." at the box — not
-    // at order submit. The preview is display-only: submit re-sends the raw
-    // fields and Console re-validates authoritatively, so a stale preview
-    // can never charge a wrong total.
-    let creditCheckTimer: ReturnType<typeof setTimeout> | null = null;
-    let creditCheckSeq = 0;
-    function cartPreviewTotal(): number {
-      try {
-        const items = window.GobbleCart ? window.GobbleCart.get() : [];
-        return items.reduce((s: number, i: any) => s + (Number(i.price) || 0) * (i.qty || 1), 0);
-      } catch { return 0; }
-    }
-    function showCreditMsg(msg: string) {
-      const el = document.getElementById('codCreditMsg');
-      if (!el) return;
-      el.textContent = msg;
-      el.style.display = msg ? 'block' : 'none';
-    }
-    // Per-code meta from /api/account/credits (balance, expiry) or a validate
-    // probe (balance only). The applied chip answers "what is LEFT and when
-    // does it DIE" from this (A33), not just what was spent.
-    const creditMeta: Record<string, { balance?: number; expiresAt?: string }> = {};
-    let storeCreditList: any[] = [];
-    let creditsLoaded = false;
-    let hintCreditCode = '';
-    let lastCreditPreview: { code: string | null; amount: number } = { code: null, amount: 0 };
-    let appliedPoints = 0;
-    let pointsBalance = 0;
-    let pointsLoaded = false;
-
-    async function loadLoyaltyPoints() {
-      if (pointsLoaded) return;
-      pointsLoaded = true;
-      try {
-        const res = await fetch('/api/account/loyalty');
-        if (!res.ok) return;
-        const data = await res.json().catch(() => null);
-        const pts = Number((data as any)?.points ?? (data as any)?.loyaltyPoints ?? 0) || 0;
-        pointsBalance = pts;
-        if (pts > 0) {
-          const row = document.getElementById('codPointsRow');
-          const bal = document.getElementById('codPointsBalance');
-          if (row) row.style.display = 'block';
-          if (bal) bal.textContent = String(pts);
-        }
-      } catch { /* points row simply stays hidden */ }
-    }
-
-    function renderPointsPreview() {
-      const row = document.getElementById('cartPointsRow');
-      const line = document.getElementById('cartPointsAmountLine');
-      const btn = document.getElementById('codPointsApply');
-      if (!row || !line) return;
-      const pts = appliedPoints > 0 ? Math.floor(Math.min(appliedPoints, cartPreviewTotal() * 0.5)) : 0;
-      if (pts > 0) {
-        line.textContent = '−' + formatPrice(pts);
-        row.style.display = '';
-        if (btn) btn.textContent = 'Remove';
-      } else {
-        row.style.display = 'none';
-        if (btn) btn.textContent = 'Apply';
-      }
-    }
-
-    document.getElementById('codPointsApply')?.addEventListener('click', () => {
-      const msg = document.getElementById('codPointsMsg');
-      const show = (t: string) => { if (msg) { msg.textContent = t; msg.style.display = 'block'; } };
-      if (appliedPoints > 0) {
-        appliedPoints = 0;
-        if (msg) msg.style.display = 'none';
-        renderPointsPreview();
-        return;
-      }
-      if (lastCreditPreview.code) { show('Remove the store credit code to use points.'); return; }
-      const raw = (document.getElementById('codPointsAmount') as HTMLInputElement | null)?.value.trim() ?? '';
-      const amt = raw === '' ? null : Number(raw);
-      if (amt !== null && (!Number.isFinite(amt) || amt < 1)) { show('Enter an amount of at least ₹1, or leave blank to use all points.'); return; }
-      const usable = Math.min(amt ?? pointsBalance, pointsBalance, Math.floor(cartPreviewTotal() * 50) / 100);
-      if (!(usable > 0)) { show('No points available for this order.'); return; }
-      appliedPoints = Math.floor(usable);
-      show(formatPrice(appliedPoints) + ' points applied');
-      renderPointsPreview();
-    });
-
-    function shortDate(iso: string): string {
-      const t = Date.parse(iso);
-      if (Number.isNaN(t)) return '';
-      return new Date(t).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
-    }
-
-    function renderCreditPreview(code: string | null, amount: number) {
-      lastCreditPreview = { code, amount };
-      const row = document.getElementById('cartCreditRow');
-      const label = document.getElementById('cartCreditLabel');
-      const line = document.getElementById('cartCreditAmountLine');
-      if (!row || !label || !line) return;
-      if (code && amount > 0) {
-        label.textContent = 'Store credit (' + code + ')';
-        const meta = creditMeta[code.toUpperCase()];
-        const bits = [formatPrice(amount) + ' off'];
-        if (meta && typeof meta.balance === 'number') {
-          bits.push(formatPrice(Math.max(0, meta.balance - amount)) + ' left');
-        }
-        const exp = meta?.expiresAt ? shortDate(meta.expiresAt) : '';
-        if (exp) bits.push('exp ' + exp);
-        line.textContent = bits.join(' · ');
-        row.style.display = '';
-      } else {
-        row.style.display = 'none';
-      }
-    }
-
-    // Unapplied-credit hint (A33): one credit is OFFERED, the rest are LISTED.
-    // Soonest-expiring first (a code dying next week is worth more than one
-    // dying next year), then the largest; unknown expiry sorts last.
-    function expOf(c: { expiresAt?: string }): number {
-      const t = Date.parse(c?.expiresAt || '');
-      return Number.isNaN(t) ? Infinity : t;
-    }
-    function renderCreditHint() {
-      const box = document.getElementById('codCreditHint');
-      const text = document.getElementById('codCreditHintText');
-      const more = document.getElementById('codCreditHintMore');
-      if (!box || !text || !more) return;
-      const usable = storeCreditList
-        .filter((c) => c && c.code && Number(c.balance) > 0)
-        .map((c) => ({ code: String(c.code).toUpperCase(), balance: Number(c.balance), expiresAt: typeof c.expiresAt === 'string' ? c.expiresAt : undefined }))
-        .sort((a, b) => expOf(a) - expOf(b) || b.balance - a.balance);
-      if (!usable.length) { box.style.display = 'none'; more.style.display = 'none'; return; }
-      const first = usable[0];
-      hintCreditCode = first.code;
-      text.textContent = 'You have ' + formatPrice(first.balance) + ' store credit (' + first.code + ')';
-      box.style.display = '';
-      const rest = usable.slice(1).map((c) => c.code + ' (' + formatPrice(c.balance) + ')');
-      more.textContent = rest.length ? 'Also available: ' + rest.join(' · ') : '';
-      more.style.display = rest.length ? '' : 'none';
-    }
-
-    // The signed-in shopper's unused credits (Console me/credits via the local
-    // proxy). Fetched once per page load; a failure just leaves the hint empty.
-    async function loadStoreCredits() {
-      if (creditsLoaded) { renderCreditHint(); return; }
-      creditsLoaded = true;
-      try {
-        const res = await fetch('/api/account/credits');
-        if (res.ok) {
-          const data = await res.json().catch(() => ({}));
-          storeCreditList = Array.isArray(data.credits) ? data.credits : [];
-          for (const c of storeCreditList) {
-            if (c && c.code) creditMeta[String(c.code).toUpperCase()] = { balance: Number(c.balance) || 0, expiresAt: typeof c.expiresAt === 'string' ? c.expiresAt : undefined };
-          }
-        }
-      } catch { /* hint simply never renders */ }
-      renderCreditHint();
-      // The listing can land AFTER the first chip paint — repaint it so the
-      // remainder and expiry are never lost to a race (A33).
-      renderCreditPreview(lastCreditPreview.code, lastCreditPreview.amount);
-    }
-    document.getElementById('codCreditHintApply')?.addEventListener('click', () => {
-      const input = document.getElementById('codCredit') as HTMLInputElement | null;
-      const amount = document.getElementById('codCreditAmount') as HTMLInputElement | null;
-      if (!input || !hintCreditCode) return;
-      input.value = hintCreditCode;
-      amount?.focus();
-      queueCreditCheck();
-    });
-    async function checkCredit() {
-      const codeEl = document.getElementById('codCredit') as HTMLInputElement | null;
-      const amtEl = document.getElementById('codCreditAmount') as HTMLInputElement | null;
-      if (appliedPoints > 0) { showCreditMsg('Remove loyalty points to use a store credit code.'); return; }
-      const emailEl = document.getElementById('codEmail') as HTMLInputElement | null;
-      const code = (codeEl?.value || '').trim().toUpperCase();
-      showCreditMsg('');
-      renderCreditPreview(null, 0);
-      if (!code) return;
-      const rawAmount = (amtEl?.value || '').trim();
-      const requested = rawAmount === '' ? undefined : Number(rawAmount);
-      if (rawAmount !== '' && (!isFinite(requested as number) || (requested as number) <= 0)) {
-        showCreditMsg('Enter an amount, or leave blank for the full balance.');
-        return;
-      }
-      // Probe only a COMPLETE-looking code: a half-typed CREDIT- code would
-      // otherwise flash "not found" while the shopper is still typing it
-      // (nanoliss parity, 2026-12-10). CREDIT- codes are 13 chars.
-      if (code.length < 6 || (code.startsWith('CREDIT-') && code.length < 13)) return;
-      const seq = ++creditCheckSeq;
-      try {
-        const res = await fetch('/api/coupons/validate', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            code,
-            cartTotal: cartPreviewTotal(),
-            customerEmail: (emailEl?.value || '').trim() || undefined,
-          }),
-        });
-        if (seq !== creditCheckSeq) return;
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok || !data.valid) {
-          // A CREDIT- code that doesn't resolve is a mistyped/incomplete code,
-          // not a promo failure — say so instead of echoing Console's coupon
-          // wording (nanoliss parity, 2026-12-10).
-          showCreditMsg(code.startsWith('CREDIT-')
-            ? 'Credit code not found - check the full code'
-            : (data.error || 'Invalid store credit code.'));
-          return;
-        }
-        if (data.kind !== 'credit') {
-          showCreditMsg('That is a promo code, not store credit.');
-          return;
-        }
-        const available = Number(data.creditAvailable || 0);
-        const spend = requested ?? available;
-        if (!(spend > 0)) {
-          showCreditMsg('This store credit has already been used.');
-          return;
-        }
-        // MERGE, never replace: the listing may already know this code's
-        // expiry, and a probe must not wipe it (the chip lost "exp …" once).
-        const metaKey = String(data.code || code).toUpperCase();
-        creditMeta[metaKey] = { ...creditMeta[metaKey], balance: available };
-        appliedPoints = 0;
-        renderPointsPreview();
-        renderCreditPreview(data.code || code, Math.min(spend, available, cartPreviewTotal()));
-      } catch {
-        // Preview only — submit re-validates. Stay silent, not wrong.
-      }
-    }
-    function queueCreditCheck() {
-      if (creditCheckTimer) clearTimeout(creditCheckTimer);
-      creditCheckTimer = setTimeout(checkCredit, 800);
-    }
-    ['codCredit', 'codCreditAmount', 'codEmail'].forEach((id) => {
-      document.getElementById(id)?.addEventListener('input', queueCreditCheck);
-    });
 
     // Live offers (Console /api/coupons/best). Renders nothing when the
     // tenant has no live promos — correct for a store that doesn't discount.

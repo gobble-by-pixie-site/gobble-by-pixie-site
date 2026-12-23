@@ -25,12 +25,6 @@ export const POST: APIRoute = async ({ request, cookies }) => {
   const customer = body?.customer ?? {};
   const couponCode =
     typeof body?.couponCode === "string" && body.couponCode.trim() ? body.couponCode.trim() : undefined;
-  // Store credit, applied alongside the promo as its own line. Console owns
-  // the balance and validates it as credit; this proxy only forwards ids and
-  // a chosen amount — it never prices anything.
-  const creditCode =
-    typeof body?.creditCode === "string" && body.creditCode.trim() ? body.creditCode.trim().toUpperCase() : undefined;
-  const creditAmount = typeof body?.creditAmount === "number" ? body.creditAmount : undefined;
   const pointsAmount = typeof body?.pointsAmount === "number" ? body.pointsAmount : undefined;
 
   if (!rawItems.length) {
@@ -150,8 +144,6 @@ export const POST: APIRoute = async ({ request, cookies }) => {
       body: JSON.stringify({
         items: orderItems,
         couponCode,
-        creditCode,
-        creditAmount,
         pointsAmount,
         customerEmail: email,
         // Name and phone go BOTH here and at the top level. Inside the address
