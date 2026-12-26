@@ -34,9 +34,17 @@ test("the drawer has a nudge slot and the render path fills it", () => {
   assert.match(layout, /away from free shipping\./, "the away-message wording");
   assert.match(layout, /Your order ships free\./, "the unlocked wording");
   // The fill must sit in the priced-cart branch — an unpriced cart has no
-  // total to measure against.
+  // total to measure against. The away-distance runs on the live total;
+  // the ships-free claim itself now comes from the estimate fee state
+  // (2026-12-26 rollout), never from total >= threshold alone.
   const at = layout.indexOf("away from free shipping");
   const region = layout.slice(layout.lastIndexOf("gstBreakdown()", at), at);
   assert.ok(region.length > 0 && region.length < 3000, "the fill must live with the gst-total render");
-  assert.match(region, /gst\.total >= shipThreshold/, "the comparison must use the live total");
+  assert.match(layout, /gst\.total < shipThreshold/, "away-distance on the live total");
+  assert.match(layout, /_shipState\.kind === 'free'/, "ships-free gated on the estimate state");
+  assert.doesNotMatch(
+    layout,
+    /gst\.total >= shipThreshold[\s\S]{0,80}Your order ships free/,
+    "threshold alone must not produce the ships-free claim",
+  );
 });

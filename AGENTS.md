@@ -129,3 +129,12 @@ appear). Guard: `tests/smoke/store-credit-drawer.test.mjs` (registered in
 `/coming-soon`; `*.pages.dev` stays open for preview. Unset it and redeploy
 to launch. Full recipe: `CLAUDE.md` section "How to REVERSE it".
 
+## 2026-12-25 - Minus button stops at quantity 1
+
+Verified against the Instinct cart-loss finding: Gobble has no
+clear-before-redirect pattern (COD clears only after the real order is
+created; WhatsApp checkout never clears), so the lost-cart bug does not
+exist here. The minus-at-1 deletion did: `setQtyAt` in `public/cart.js`
+spliced the line at qty <= 0. It now clamps to a minimum of 1 — deletion
+stays `removeAt`'s job.
+

@@ -1057,6 +1057,7 @@ const ogImageIsCard = !ogImageProp;
   </style>
 
   <script>
+    import { hasShippingDestination, readStoredPincode, shippingBannerState, storeShipPincode, type ShippingBannerState } from '../lib/shipping-banner';
     // Exposes the real, current header height as --header-height so any page
     // (e.g. the /menu/* sticky category sub-nav) can offset against it
     // without hardcoding a pixel value that goes stale the next time the
@@ -1126,6 +1127,35 @@ const ogImageIsCard = !ogImageProp;
       }).format(amount);
     }
 
+    // Ships-free banner state from the estimate fee (shipping-banner.ts):
+    // key-guarded refresh so the post-fetch render cannot loop it.
+    let _shipState: ShippingBannerState = { kind: 'neutral' };
+    let _shipFetchKey = '';
+    let _shipFetchSeq = 0;
+    function scheduleShipRefresh(payable: number) {
+      const pincode = readStoredPincode();
+      const key = `IN|${pincode ?? ''}|${payable}`;
+      if (key === _shipFetchKey) return;
+      _shipFetchKey = key;
+      const seq = ++_shipFetchSeq;
+      const body: Record<string, unknown> = { country: 'IN', subtotal: payable };
+      if (pincode) body.pincode = pincode;
+      fetch('/api/checkout/shipping-estimate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      })
+        .then(async (res) => {
+          if (seq !== _shipFetchSeq || !res.ok) return;
+          const data = await res.json();
+          _shipState = shippingBannerState(data, hasShippingDestination('IN', pincode));
+          renderCart(window.GobbleCart.get());
+        })
+        .catch(() => {
+          // Keep the previous (neutral) state — never claim free on a guess.
+        });
+    }
+
     function renderCart(items: GobbleCartItem[]) {
       const count = items.reduce((s, i) => s + (i.qty || 1), 0);
       if (cartCountEl) {
@@ -1187,16 +1217,21 @@ const ogImageIsCard = !ogImageProp;
         if (cartCgst) cartCgst.textContent = '₹' + gst.cgst.toLocaleString('en-IN');
         if (cartSgst) cartSgst.textContent = '₹' + gst.sgst.toLocaleString('en-IN');
         if (cartTotalAmount) cartTotalAmount.textContent = '₹' + gst.total.toLocaleString('en-IN');
-        // Free-shipping nudge — threshold baked on #cartDrawer (Console
-        // store-config). Unset = hidden, never a guessed number.
+        // Free-shipping nudge — ships-free from the estimate fee state
+        // (shipping-banner.ts); the baked threshold (Console
+        // store-config) keeps only the away-distance on the live total.
         const shipThreshold = Number(document.getElementById('cartDrawer')?.dataset.shipThreshold || 0);
         const shipNudge = document.getElementById('cartShipNudge');
+        scheduleShipRefresh(gst.total);
         if (shipNudge) {
-          if (shipThreshold > 0 && gst.total >= shipThreshold) {
+          if (_shipState.kind === 'free') {
             shipNudge.textContent = '✓ Your order ships free.';
             shipNudge.style.display = 'block';
-          } else if (shipThreshold > 0) {
+          } else if (shipThreshold > 0 && gst.total < shipThreshold) {
             shipNudge.textContent = '₹' + (shipThreshold - gst.total).toLocaleString('en-IN') + ' away from free shipping.';
+            shipNudge.style.display = 'block';
+          } else if (_shipState.kind === 'charged') {
+            shipNudge.textContent = _shipState.label + ': ₹' + _shipState.fee.toLocaleString('en-IN');
             shipNudge.style.display = 'block';
           } else {
             shipNudge.style.display = 'none';
@@ -1331,6 +1366,9 @@ if (window.GobbleCart) {
     function codApplyPinState() {
       if (!codStateSel || !codPinEl) return;
       const pin = codPinEl.value.replace(/\D/g, '');
+      // Remember the entered PIN (session only) so the drawer estimate
+      // prices this destination; a cleared PIN forgets it (neutral).
+      storeShipPincode(pin);
       if (codStateMsg) codStateMsg.style.display = 'none';
       if (pin.length !== 6) return;
       const hit = COD_PIN_PREFIX.find(([p]) => pin.startsWith(p));

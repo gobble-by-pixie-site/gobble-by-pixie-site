@@ -49,8 +49,9 @@
   function setQtyAt(index, qty) {
     var items = read();
     if (!items[index]) return;
-    if (qty <= 0) { items.splice(index, 1); }
-    else { items[index].qty = qty; }
+    // Minus stops at one (2026-12-25) — deletion is removeAt's job, so a
+    // quantity stepper can never silently delete the line.
+    items[index].qty = Math.max(1, Math.floor(Number(qty)) || 1);
     write(items);
   }
 
