@@ -675,3 +675,21 @@ No code change is needed - `/` serves the storefront again immediately (the 302 
 
 To remove the feature entirely: delete the gate block + the `comingSoonEnabled`/`redirectTo` helpers in `src/middleware.ts`, `src/pages/coming-soon.astro`, `tests/smoke/coming-soon.test.mjs` and its line in `package.json`'s test script, and the docs sections about it.
 
+## 2026-12-26 - Shipping nudge reads the estimate charge (estate rollout)
+
+"✓ Your order ships free." in the cart drawer now comes from the
+shared `src/lib/shipping-banner.ts` helper: the actual fee from the
+new `/api/checkout/shipping-estimate` proxy (Console public estimate,
+server-side key like the COD proxy) with a known destination. Charge
+0 (waived or zero-rate) reads free; a positive charge shows the real
+rate where no waiver distance applies; pre-PIN domestic is neutral —
+no ships-free claim. The baked threshold keeps only its
+away-distance job ("₹X away from free shipping.") on the live total.
+The COD form remembers the entered PIN in session storage
+(`gbp_pincode`) so the drawer prices the same destination the COD
+order will. Contract: Console `docs/STOREFRONT-STANDARDS.md` §A8.
+Pins: `tests/smoke/shipping-banner.test.mjs` + `cart-nudge.test.mjs`
+(updated). Note: `npm test`'s live-site vision test
+(`tests/smoke/site.test.mjs`) fetches production and can time out
+from a slow network — unrelated to this change.
+
